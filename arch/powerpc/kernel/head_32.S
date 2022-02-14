@@ -169,9 +169,10 @@ __after_mmu_off:
 #ifdef CONFIG_PPC_EARLY_DEBUG_USBGECKO
 	bl	setup_usbgecko_bat
 #endif
-#if defined (CONFIG_PPC_EARLY_DEBUG_LATTEIPC)
+#ifdef CONFIG_PPC_EARLY_DEBUG_LATTEIPC
 	bl	setup_latteipc_bat
 #endif
+
 /*
  * Call setup_cpu for CPU 0 and initialize 6xx Idle
  */

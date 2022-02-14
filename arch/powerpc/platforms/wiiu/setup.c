@@ -6,6 +6,7 @@
 
 #include "drivers/espresso-pic.h"
 #include "drivers/latte-ahball-pic.h"
+#include "udbg_latteipc.h"
 
 #include "power.h"
 
@@ -13,6 +14,9 @@ static int __init wiiu_probe(void) {
     if (!of_machine_is_compatible("nintendo,wiiu")) {
         return 0;
     }
+
+    latteipc_udbg_init();
+
     pm_power_off = &wiiu_power_off;
     return 1;
 }
