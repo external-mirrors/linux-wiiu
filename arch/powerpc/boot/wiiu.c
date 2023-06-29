@@ -73,12 +73,23 @@ static void wiiu_copy_cmdline(char* cmdline, int cmdlineSz, unsigned int timeout
  */
 void platform_init(unsigned int r3, unsigned int r4, unsigned int r5) {
     u32 heapsize;
+    void* initrdstart = (void*)0x02000000; //use all of mem1 when no initrd
 
     console_ops.write = wiiu_write_ipc;
     wiiu_write_ipc("Hello from the bootwrapper!\n", sizeof("Hello from the bootwrapper!\n"));
 
+    if (arm_data->magic == WIIU_LOADER_MAGIC) {
+        if (arm_data->initrd_sz > 0) {
+            loader_info.initrd_addr = (unsigned long)arm_data->initrd;
+            loader_info.initrd_size = (unsigned long)arm_data->initrd_sz;
 
-    heapsize = 32*1024*1024 - (u32)_end;
+            if (arm_data->initrd < initrdstart)
+                initrdstart = arm_data->initrd;
+            wiiu_write_ipc("initrd ok", sizeof("initrd ok"));
+        }
+    }
+
+    heapsize = (u32)initrdstart - (u32)_end;
     simple_alloc_init(_end, heapsize, 32, 64);
 
     wiiu_write_ipc("heap ok\n", sizeof("heap ok\n"));
@@ -88,10 +99,4 @@ void platform_init(unsigned int r3, unsigned int r4, unsigned int r5) {
     wiiu_write_ipc("dtb ok\n", sizeof("dtb ok\n"));
 
     console_ops.edit_cmdline = wiiu_copy_cmdline;
-    /*if (arm_data->magic == WIIU_LOADER_MAGIC) {
-        if (arm_data->initrd_sz > 0) {
-            loader_info.initrd_addr = (unsigned long)arm_data->initrd;
-            loader_info.initrd_size = (unsigned long)arm_data->initrd_sz;
-        }
-    }*/
 }
