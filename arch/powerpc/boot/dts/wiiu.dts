@@ -87,7 +87,7 @@
             reg = <0x0c000078 0x18>;
         };
 
-        fb_0: fb@0c206000 {
+        /*fb_0: fb@0c206000 {
             compatible = "nintendo,wiiufb";
             reg = <0x0c206100 0x800>;
             memory-region = <&framebuffer>;
@@ -103,13 +103,16 @@
 
             default-width = <854>;
             default-height = <480>;
-        };
+        };*/
 
-        /*gpu7@0c200000 {
-            compatible = "nintendo,gpu7";
-            #address-cells = <1>;
-            #size-cells = <1>;
-        };*/ //One day
+	latte_gpu: gpu@c200000 {
+            compatible = "nintendo,latte-gpu7";
+	    reg = <0x0c200000 0x80000>;
+	    memory-region = <&framebuffer>;
+
+	    interrupts = <2>;
+	    interrupt-parent = <&espresso_pic>;
+        }; //One day
 
         sdcard_0: sdhci@0d070000 {
             compatible = "nintendo,wiiu-sdhci";
