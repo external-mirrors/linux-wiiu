@@ -202,6 +202,8 @@ void __init latte_ahball_pic_init(void) {
 		//Mask and Ack CPU IRQs
 		out_be32(&(*pic)->ahball_imr, 0);
 		out_be32(&(*pic)->ahball_icr, 0xFFFFFFFF);
+		out_be32(&(*pic)->ahblt_imr, 0);
+		out_be32(&(*pic)->ahblt_icr, 0xFFFFFFFF);
 
 		pr_info("latte pic for cpu %u at %08X\n", cpu, (unsigned)*pic);
 	}
