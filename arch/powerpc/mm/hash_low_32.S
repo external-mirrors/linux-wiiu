@@ -28,6 +28,7 @@
 #include <asm/asm-offsets.h>
 #include <asm/export.h>
 #include <asm/feature-fixups.h>
+#include <asm/asm-espresso.h>
 
 #ifdef CONFIG_SMP
 	.section .bss
@@ -62,6 +63,7 @@ _GLOBAL(hash_page)
 10:	lwarx	r6,0,r8
 	cmpwi	0,r6,0
 	bne-	11b
+	PPCESPRESSO_ERRATA(0,r8)
 	stwcx.	r0,0,r8
 	bne-	10b
 	isync
@@ -133,6 +135,7 @@ retry:
 	lwz	r10,-PTE_FLAGS_OFFSET(r8)
 #endif /* CONFIG_SMP */
 #endif /* CONFIG_PTE_64BIT */
+    PPCESPRESSO_ERRATA(0,r8)
 	stwcx.	r5,0,r8			/* attempt to update PTE */
 	bne-	retry			/* retry if someone got there first */
 
@@ -215,6 +218,7 @@ _GLOBAL(add_hash_page)
 10:	lwarx	r0,0,r6			/* take the mmu_hash_lock */
 	cmpi	0,r0,0
 	bne-	11f
+	PPCESPRESSO_ERRATA(0,r6)
 	stwcx.	r8,0,r6
 	beq+	12f
 11:	lwz	r0,0(r6)
@@ -249,6 +253,7 @@ _GLOBAL(add_hash_page)
 #endif /* CONFIG_SMP */
 #endif /* CONFIG_PTE_64BIT */
 	ori	r5,r6,_PAGE_HASHPTE
+	PPCESPRESSO_ERRATA(0,r8)
 	stwcx.	r5,0,r8
 	bne-	1b
 
@@ -553,6 +558,7 @@ _GLOBAL(flush_hash_pages)
 10:	lwarx	r0,0,r9
 	cmpi	0,r0,0
 	bne-	11f
+	PPCESPRESSO_ERRATA(0,r9)
 	stwcx.	r8,0,r9
 	beq+	12f
 11:	lwz	r0,0(r9)
@@ -574,6 +580,7 @@ _GLOBAL(flush_hash_pages)
 	andi.	r0,r8,_PAGE_HASHPTE
 	beq	8f			/* done if HASHPTE is already clear */
 	rlwinm	r8,r8,0,31,29		/* clear HASHPTE bit */
+	PPCESPRESSO_ERRATA(0,r5)
 	stwcx.	r8,0,r5			/* update the pte */
 	bne-	33b
 
@@ -657,6 +664,7 @@ _GLOBAL(_tlbie)
 10:	lwarx	r7,0,r9
 	cmpwi	0,r7,0
 	bne-	10b
+	PPCESPRESSO_ERRATA(0,r9)
 	stwcx.	r8,0,r9
 	bne-	10b
 	eieio
@@ -695,6 +703,7 @@ _GLOBAL(_tlbia)
 10:	lwarx	r7,0,r9
 	cmpwi	0,r7,0
 	bne-	10b
+	PPCESPRESSO_ERRATA(0,r9)
 	stwcx.	r8,0,r9
 	bne-	10b
 	sync

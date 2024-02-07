@@ -34,6 +34,7 @@
 #include <asm/ptrace.h>
 #include <asm/export.h>
 #include <asm/asm-405.h>
+#include <asm/asm-espresso.h>
 #include <asm/feature-fixups.h>
 #include <asm/barrier.h>
 
@@ -434,6 +435,7 @@ END_MMU_FTR_SECTION_IFCLR(MMU_FTR_TYPE_47x)
 BEGIN_FTR_SECTION
 	lwarx	r7,0,r1
 END_FTR_SECTION_IFSET(CPU_FTR_NEED_PAIRED_STWCX)
+    PPCESPRESSO_ERRATA(0,r1)
 	stwcx.	r0,0,r1			/* to clear the reservation */
 #ifdef CONFIG_VIRT_CPU_ACCOUNTING_NATIVE
 	andi.	r4,r8,MSR_PR
@@ -537,6 +539,9 @@ syscall_exit_work:
 	andc	r8,r8,r11
 #ifdef CONFIG_IBM405_ERR77
 	dcbt	0,r12
+#endif
+#ifdef CONFIG_ESPRESSO_ERRATA
+    dcbst   0,r12
 #endif
 	stwcx.	r8,0,r12
 	bne-	3b
@@ -878,6 +883,9 @@ resume_kernel:
 #ifdef CONFIG_IBM405_ERR77
 	dcbt	0,r5
 #endif
+#ifdef CONFIG_ESPRESSO_ERRATA
+    dcbst   0,r5
+#endif
 	stwcx.	r8,0,r5
 	bne-	0b
 1:
@@ -971,6 +979,7 @@ END_MMU_FTR_SECTION_IFSET(MMU_FTR_TYPE_47x)
 	mtctr	r11
 
 	PPC405_ERR77(0,r1)
+	PPCESPRESSO_ERRATA(0,r1)
 BEGIN_FTR_SECTION
 	lwarx	r11,0,r1
 END_FTR_SECTION_IFSET(CPU_FTR_NEED_PAIRED_STWCX)
@@ -1086,6 +1095,7 @@ exc_exit_restart_end:
 	mtspr	SPRN_XER,r10;						\
 	mtctr	r11;							\
 	PPC405_ERR77(0,r1);						\
+	PPCESPRESSO_ERRATA(0,r1);               \
 	stwcx.	r0,0,r1;		/* to clear the reservation */	\
 	lwz	r11,_LINK(r1);						\
 	mtlr	r11;							\

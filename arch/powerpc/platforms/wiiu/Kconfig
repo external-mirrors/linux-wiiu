@@ -11,6 +11,8 @@ config WIIU
 	select USB_EHCI_BIG_ENDIAN_MMIO if USB_SUPPORT
 	select USB_OHCI_BIG_ENDIAN_MMIO if USB_SUPPORT
 #	select USB_OHCI_BIG_ENDIAN_DESC if USB_SUPPORT
+    select PPC_SMP_MUXED_IPI if SMP
+    select ESPRESSO_ERRATA
 
 config LATTEIPC_UDBG
 	bool "Chipset IPC udbg console for the Nintendo Wii U"
@@ -24,3 +26,7 @@ config LATTEIPC_UDBG
 	  This driver bypasses the IPC layer completely.
 
 	  If in doubt, say N here.
+
+# The Espresso CPU needs dcbst before stwcx
+config ESPRESSO_ERRATA
+    bool
