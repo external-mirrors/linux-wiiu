@@ -165,8 +165,8 @@ __after_mmu_off:
 #ifdef CONFIG_PPC_EARLY_DEBUG_USBGECKO
 	bl	setup_usbgecko_bat
 #endif
-#ifdef CONFIG_PPC_EARLY_DEBUG_DEFUSE
-	bl setup_defuse_bat
+#if defined(CONFIG_PPC_EARLY_DEBUG_DEFUSE) || defined(CONFIG_PPC_EARLY_DEBUG_LATTEIPC)
+	bl setup_latte_bat
 #endif
 
 /*
@@ -1214,8 +1214,8 @@ SYM_FUNC_START_LOCAL(setup_usbgecko_bat)
 SYM_FUNC_END(setup_usbgecko_bat)
 #endif
 
-#ifdef CONFIG_PPC_EARLY_DEBUG_DEFUSE
-SYM_FUNC_START_LOCAL(setup_defuse_bat)
+#if defined(CONFIG_PPC_EARLY_DEBUG_DEFUSE) || defined(CONFIG_PPC_EARLY_DEBUG_LATTEIPC)
+SYM_FUNC_START_LOCAL(setup_latte_bat)
 	/* prepare a BAT for early io */
 	lis r8, 0x0d80
 
