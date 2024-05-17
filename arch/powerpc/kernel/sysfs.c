@@ -595,6 +595,13 @@ static void sysfs_create_dscr_default(void)
 
 #endif /* CONFIG_PPC64 */
 
+SYSFS_SPRSETUP(hid0e, SPRN_HID0);
+SYSFS_SPRSETUP(hid1e, SPRN_HID1);
+SYSFS_SPRSETUP(hid2e, SPRN_HID2_GEKKO);
+SYSFS_SPRSETUP(hid4e, SPRN_HID4_GEKKO);
+SYSFS_SPRSETUP(hid5e, SPRN_HID5_ESPRESSO);
+SYSFS_SPRSETUP(l2cr, SPRN_L2CR);
+
 #ifdef HAS_PPC_PMC_PA6T
 SYSFS_PMCSETUP(pa6t_pmc0, SPRN_PA6T_PMC0);
 SYSFS_PMCSETUP(pa6t_pmc1, SPRN_PA6T_PMC1);
@@ -634,10 +641,25 @@ SYSFS_SPRSETUP(tsr3, SPRN_PA6T_TSR3);
 #endif /* CONFIG_DEBUG_KERNEL */
 #endif /* HAS_PPC_PMC_PA6T */
 
+static struct device_attribute espresso_attrs[] = {
+	__ATTR(hid0e, 0600, show_hid0e, store_hid0e),
+	__ATTR(hid1e, 0600, show_hid1e, store_hid1e),
+	__ATTR(hid2e, 0600, show_hid2e, store_hid2e),
+	__ATTR(hid4e, 0600, show_hid4e, store_hid4e),
+	__ATTR(hid5e, 0600, show_hid5e, store_hid5e),
+	__ATTR(l2cr, 0600, show_l2cr, store_l2cr),
+};
+
 #ifdef HAS_PPC_PMC_IBM
 static struct device_attribute ibm_common_attrs[] = {
 	__ATTR(mmcr0, 0600, show_mmcr0, store_mmcr0),
 	__ATTR(mmcr1, 0600, show_mmcr1, store_mmcr1),
+	__ATTR(hid0e, 0600, show_hid0e, store_hid0e),
+	__ATTR(hid1e, 0600, show_hid1e, store_hid1e),
+	__ATTR(hid2e, 0600, show_hid2e, store_hid2e),
+	__ATTR(hid4e, 0600, show_hid4e, store_hid4e),
+	__ATTR(hid5e, 0600, show_hid5e, store_hid5e),
+	__ATTR(l2cr, 0600, show_l2cr, store_l2cr),
 };
 #endif /* HAS_PPC_PMC_G4 */
 
@@ -747,8 +769,8 @@ static int register_cpu_online(unsigned int cpu)
 		break;
 #endif /* HAS_PPC_PMC_PA6T */
 	default:
-		attrs = NULL;
-		nattrs = 0;
+		attrs = espresso_attrs;
+		nattrs = sizeof(espresso_attrs) / sizeof(struct device_attribute);
 		pmc_attrs = NULL;
 	}
 

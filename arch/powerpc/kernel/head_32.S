@@ -805,6 +805,13 @@ _ENTRY(copy_and_flush)
 	blr
 
 #ifdef CONFIG_SMP
+	.globl __secondary_start_wiiu
+__secondary_start_wiiu:
+	mfspr	r3, 0x3FF
+	stw	r3, __secondary_hold_acknowledge@l(0)
+	mr	r24, r3			/* cpu # */
+	b	__secondary_start
+
 	.globl __secondary_start_mpc86xx
 __secondary_start_mpc86xx:
 	mfspr	r3, SPRN_PIR

@@ -69,6 +69,38 @@
                 cache-sets = <2048>;
             };
         };
+        PowerPC,espresso@1 {
+            device_type = "cpu";
+            reg = <1>;
+            clock-frequency = <1243125000>;     /* 1.243125GHz */
+            bus-frequency = <248625000>;        /* 248.625MHz core-to-bus 5x */
+            timebase-frequency = <62156250>;    /* 1/4 of the bus clock */
+            i-cache-size = <2097152>; /* 2048K icache */
+            i-cache-line-size = <32>;
+            i-cache-block-size = <32>;
+            i-cache-sets = <128>;
+            d-cache-size = <2097152>; /* 2048K dcache */
+            d-cache-line-size = <32>;
+            d-cache-block-size = <32>;
+            d-cache-sets = <128>;
+            next-level-cache = <&L2_0>;
+        };
+        PowerPC,espresso@2 {
+            device_type = "cpu";
+            reg = <2>;
+            clock-frequency = <1243125000>;     /* 1.243125GHz */
+            bus-frequency = <248625000>;        /* 248.625MHz core-to-bus 5x */
+            timebase-frequency = <62156250>;    /* 1/4 of the bus clock */
+            i-cache-size = <32768>; /* 32K icache */
+            i-cache-line-size = <32>;
+            i-cache-block-size = <32>;
+            i-cache-sets = <128>;
+            d-cache-size = <32768>; /* 32K dcache */
+            d-cache-line-size = <32>;
+            d-cache-block-size = <32>;
+            d-cache-sets = <128>;
+            next-level-cache = <&L2_0>;
+        };
     };
 
     latte {
@@ -235,7 +267,12 @@
 
         latte_ipc: ipc@0d800000 {
             compatible = "nintendo,latte-ipc";
-            reg = <0x0d800000 0x10>;
+            reg = <0x0d800000 0x10
+                   0x0d800400 0x30>;
+
+            interrupt-parent = <&latte_ahball_pic>;
+            /* IPCPPC IPC_PPC2 IPC_PPC1 IPC_PPC0 */
+            interrupts = <30 58 60 62>;
         };
 
         latte_ahball_pic: pic@0d800440 {
@@ -280,7 +317,7 @@
             compatible = "nintendo,latte-exi",
                          "nintendo,hollywood-exi",
                          "nintendo,flipper-exi";
-            reg = <0x0d806800 0x40>;
+            reg = <0x0d806800 0x60>;
             virtual-reg = <0x0d806800>;
             interrupts = <4>;
             interrupt-parent = <&latte_ahball_pic>;

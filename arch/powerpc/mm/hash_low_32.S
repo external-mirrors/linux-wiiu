@@ -548,7 +548,7 @@ _GLOBAL(flush_hash_pages)
 	rlwimi	r11,r4,10,26,31		/* put in API (abbrev page index) */
 	SET_V(r11)			/* set V (valid) bit */
 
-#ifdef CONFIG_SMP
+#if 0
 	addis	r9,r7,mmu_hash_lock@ha
 	addi	r9,r9,mmu_hash_lock@l
 	CURRENT_THREAD_INFO(r8, r1)
@@ -631,7 +631,7 @@ _GLOBAL(flush_hash_patch_B)
 	bgt	cr1,81b
 
 9:
-#ifdef CONFIG_SMP
+#if 0
 	TLBSYNC
 	li	r0,0
 	stw	r0,0(r9)		/* clear mmu_hash_lock */

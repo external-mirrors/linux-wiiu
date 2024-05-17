@@ -29,7 +29,7 @@ static void latteipc_udbg_putc(char c)
  */
 void __init latteipc_udbg_init(void)
 {
-	latteipc_init();
+	//latteipc_init();
 
 	udbg_putc = latteipc_udbg_putc;
 	udbg_printf("latteipc_udbg: ready\n");
