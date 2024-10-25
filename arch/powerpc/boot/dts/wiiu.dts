@@ -84,15 +84,16 @@
 		};
 
 		ehci_0: usb@d040000 {
-			compatible = "nintendo,latte-ehci", "usb-ehci";
+			compatible = "nintendo,latte-ehci", "generic-ehci";
 			reg = <0x0d040000 0x100>;
 			interrupts = <4>;
 			interrupt-parent = <&latte_pic>;
 			big-endian-regs;
 		};
 
-		ohci_0_0: usb@d050000 {
-			compatible = "nintendo,latte-ohci";
+		// OHCI isn't working right now
+		/*ohci_0_0: usb@d050000 {
+			compatible = "nintendo,latte-ohci", "generic-ohci";
 			reg = <0x0d050000 0x100>;
 			interrupts = <5>;
 			interrupt-parent = <&latte_pic>;
@@ -100,45 +101,44 @@
 		};
 
 		ohci_0_1: usb@d060000 {
-			compatible = "nintendo,latte-ohci";
+			compatible = "nintendo,latte-ohci", "generic-ohci";
 			reg = <0x0d060000 0x100>;
 			interrupts = <6>;
 			interrupt-parent = <&latte_pic>;
 			big-endian-regs;
-		};
+		};*/
 
 		ehci_1: usb@d120000 {
-			compatible = "nintendo,latte-ehci", "usb-ehci";
+			compatible = "nintendo,latte-ehci", "generic-ehci";
 			reg = <0x0d120000 0x100>;
-			interrupts = <16>;
+			interrupts = <34>;
 			interrupt-parent = <&latte_pic>;
 			big-endian-regs;
 		};
 
-		ohci_1_0: usb@d130000 {
-			compatible = "nintendo,latte-ohci";
+		/*ohci_1_0: usb@d130000 {
+			compatible = "nintendo,latte-ohci", "generic-ohci";
 			reg = <0x0d130000 0x100>;
 			interrupts = <35>;
 			interrupt-parent = <&latte_pic>;
 			big-endian-regs;
-		};
+		};*/
 
 		ehci_2: usb@d140000 {
-			compatible = "nintendo,latte-ehci", "usb-ehci";
+			compatible = "nintendo,latte-ehci", "generic-ehci";
 			reg = <0x0d140000 0x100>;
 			interrupts = <36>;
 			interrupt-parent = <&latte_pic>;
 			big-endian-regs;
 		};
 
-		ohci_2_0: usb@d150000 {
-			compatible = "nintendo,latte-ohci";
+		/*ohci_2_0: usb@d150000 {
+			compatible = "nintendo,latte-ohci", "generic-ohci";
 			reg = <0x0d150000 0x100>;
 			interrupts = <37>;
 			interrupt-parent = <&latte_pic>;
-
 			big-endian-regs;
-		};
+		};*/
 
 		sdcard_0: mmc@d070000 {
 			compatible = "nintendo,latte-sdhci","sdhci";

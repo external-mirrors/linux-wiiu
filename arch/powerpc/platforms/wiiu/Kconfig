@@ -4,6 +4,11 @@ config WIIU
 	bool "Nintendo Wii U"
 	depends on PPC_BOOK3S_32
 	select IRQ_DOMAIN_HIERARCHY
+	#USBs
+	select USB_ARCH_HAS_OHCI if USB_SUPPORT
+	select USB_ARCH_HAS_EHCI if USB_SUPPORT
+	select USB_EHCI_BIG_ENDIAN_MMIO if USB_SUPPORT
+	select USB_OHCI_BIG_ENDIAN_MMIO if USB_SUPPORT
 	help
 	  Select WIIU if configuring for the Nintendo Wii U.
 	  More information at: <https://linux-wiiu.org/>
