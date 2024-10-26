@@ -11,7 +11,7 @@
 #include <drm/drm_damage_helper.h>
 #include <drm/drm_device.h>
 #include <drm/drm_drv.h>
-#include <drm/drm_fbdev_generic.h>
+#include <drm/drm_fbdev_dma.h>
 #include <drm/drm_fb_dma_helper.h>
 #include <drm/drm_format_helper.h>
 #include <drm/drm_gem_atomic_helper.h>
@@ -77,7 +77,6 @@ r600fb_primary_plane_helper_atomic_update(struct drm_plane *plane,
 		return;
 
 	// todo: all the other registers???
-	// drm_fb_dma_sync_non_coherent ?
 	gem = drm_fb_dma_get_gem_obj(plane->state->fb, 0);
 	iowrite32be(gem->dma_addr, rdev->regs + 0x6110);
 }
@@ -280,7 +279,7 @@ static int r600fb_probe(struct platform_device *pdev)
 	if (ret)
 		return ret;
 
-	drm_fbdev_generic_setup(dev, 32);
+	drm_fbdev_dma_setup(dev, 32);
 
 	return 0;
 }
