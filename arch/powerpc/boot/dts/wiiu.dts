@@ -23,6 +23,21 @@
 		       0x10000000 0x80000000>;	/* MEM2 - 2GiB  */
 	};
 
+	reserved-memory {
+		#address-cells = <1>;
+		#size-cells = <1>;
+		ranges;
+
+		/* Probably not used - but better safe than sorry */
+		usb_dma: buffer@10000000 {
+			compatible = "shared-dma-pool";
+			no-map;
+
+			reg = <0x10000000 0x00400000>; /* 8 MiB (512K*7 HCDs+512K spare) */
+		};
+	};
+
+
 	cpus {
 		#address-cells = <1>;
 		#size-cells = <0>;
@@ -89,6 +104,7 @@
 			interrupts = <4>;
 			interrupt-parent = <&latte_pic>;
 			big-endian-regs;
+			memory-region = <&usb_dma>;
 		};
 
 		// OHCI isn't working right now
@@ -98,6 +114,7 @@
 			interrupts = <5>;
 			interrupt-parent = <&latte_pic>;
 			big-endian-regs;
+			memory-region = <&usb_dma>;
 		};
 
 		ohci_0_1: usb@d060000 {
@@ -106,6 +123,7 @@
 			interrupts = <6>;
 			interrupt-parent = <&latte_pic>;
 			big-endian-regs;
+			memory-region = <&usb_dma>;
 		};*/
 
 		ehci_1: usb@d120000 {
@@ -114,6 +132,7 @@
 			interrupts = <34>;
 			interrupt-parent = <&latte_pic>;
 			big-endian-regs;
+			memory-region = <&usb_dma>;
 		};
 
 		/*ohci_1_0: usb@d130000 {
@@ -122,6 +141,7 @@
 			interrupts = <35>;
 			interrupt-parent = <&latte_pic>;
 			big-endian-regs;
+			memory-region = <&usb_dma>;
 		};*/
 
 		ehci_2: usb@d140000 {
@@ -130,6 +150,7 @@
 			interrupts = <36>;
 			interrupt-parent = <&latte_pic>;
 			big-endian-regs;
+			memory-region = <&usb_dma>;
 		};
 
 		/*ohci_2_0: usb@d150000 {
@@ -138,6 +159,7 @@
 			interrupts = <37>;
 			interrupt-parent = <&latte_pic>;
 			big-endian-regs;
+			memory-region = <&usb_dma>;
 		};*/
 
 		sdcard_0: mmc@d070000 {
