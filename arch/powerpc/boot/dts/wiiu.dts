@@ -163,14 +163,14 @@
 		};*/
 
 		sdcard_0: mmc@d070000 {
-			compatible = "nintendo,latte-sdhci","sdhci";
+			compatible = "nintendo,latte-sdhci", "nintendo,hollywood-sdhci";
 			reg = <0x0d070000 0x200>;
 			interrupts = <7>;
 			interrupt-parent = <&latte_pic>;
 		};
 
 		wifi_0: mmc@d080000 {
-			compatible = "nintendo,latte-sdhci","sdhci";
+			compatible = "nintendo,latte-sdhci", "nintendo,hollywood-sdhci";
 			reg = <0x0d080000 0x200>;
 			interrupts = <8>;
 			interrupt-parent = <&latte_pic>;
