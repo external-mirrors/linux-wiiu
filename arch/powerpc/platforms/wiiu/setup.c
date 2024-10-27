@@ -15,19 +15,37 @@
 
 #include "espresso-pic.h"
 #include "latte-pic.h"
+#include "latte-ipc.h"
+
+#define WIIU_LOADER_CMD_POWEROFF 0xCAFE0001
+#define WIIU_LOADER_CMD_REBOOT   0xCAFE0002
+
+static void __noreturn wiiu_halt(void)
+{
+	for (;;)
+		cpu_relax();
+}
+
+void __noreturn wiiu_power_off(void)
+{
+	latteipc_starbuck_msg(WIIU_LOADER_CMD_POWEROFF);
+	wiiu_halt();
+}
+
+void __noreturn wiiu_restart(char *cmd)
+{
+	latteipc_starbuck_msg(WIIU_LOADER_CMD_REBOOT);
+	wiiu_halt();
+}
 
 static int __init wiiu_probe(void)
 {
 	if (!of_machine_is_compatible("nintendo,wiiu"))
 		return 0;
 
-	return 1;
-}
+	pm_power_off = wiiu_power_off;
 
-static void __noreturn wiiu_halt(void)
-{
-	for (;;)
-		cpu_relax();
+	return 1;
 }
 
 static void __init wiiu_init_irq(void)
@@ -54,4 +72,5 @@ define_machine(wiiu) {
 	.calibrate_decr = generic_calibrate_decr,
 	.init_IRQ = wiiu_init_irq,
 	.get_irq = espresso_pic_get_irq,
+	.restart = wiiu_restart,
 };
