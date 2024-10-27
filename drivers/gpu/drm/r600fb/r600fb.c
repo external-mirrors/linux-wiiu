@@ -79,6 +79,7 @@ r600fb_primary_plane_helper_atomic_update(struct drm_plane *plane,
 	// todo: all the other registers???
 	gem = drm_fb_dma_get_gem_obj(plane->state->fb, 0);
 	iowrite32be(gem->dma_addr, rdev->regs + 0x6110);
+	iowrite32be(2, rdev->regs + 0x610c); // D1GRPH_ENDIAN_SWAP
 }
 
 static void
