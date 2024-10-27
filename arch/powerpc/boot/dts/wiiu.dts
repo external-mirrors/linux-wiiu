@@ -35,6 +35,11 @@
 
 			reg = <0x10000000 0x00400000>; /* 8 MiB (512K*7 HCDs+512K spare) */
 		};
+
+		/* linux-loader's framebuffer - make sure we don't use it as system memory! */
+		bootloader: framebuffer@14000000 {
+			reg = <0x17500000 0x580000>;
+		};
 	};
 
 
