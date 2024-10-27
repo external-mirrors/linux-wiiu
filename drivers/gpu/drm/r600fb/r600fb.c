@@ -11,7 +11,7 @@
 #include <drm/drm_damage_helper.h>
 #include <drm/drm_device.h>
 #include <drm/drm_drv.h>
-#include <drm/drm_fbdev_dma.h>
+#include <drm/drm_fbdev_generic.h>
 #include <drm/drm_fb_dma_helper.h>
 #include <drm/drm_format_helper.h>
 #include <drm/drm_gem_atomic_helper.h>
@@ -57,7 +57,7 @@ static struct r600fb_device *r600fb_device_of_dev(struct drm_device *dev)
  */
 
 static struct drm_mode_config_funcs r600fb_mode_config_funcs = {
-	.fb_create = drm_gem_fb_create,
+	.fb_create = drm_gem_fb_create_with_dirty,
 	.atomic_check = drm_atomic_helper_check,
 	.atomic_commit = drm_atomic_helper_commit,
 };
@@ -72,13 +72,16 @@ r600fb_primary_plane_helper_atomic_update(struct drm_plane *plane,
 {
 	struct drm_gem_dma_object *gem;
 	struct r600fb_device *rdev = r600fb_device_of_dev(plane->dev);
+	struct drm_plane_state *plane_state = drm_atomic_get_new_plane_state(state, plane);
+	struct drm_plane_state *old_plane_state = drm_atomic_get_old_plane_state(state, plane);
 
 	if (!plane->state->fb)
 		return;
 
-	// todo: all the other registers???
-	gem = drm_fb_dma_get_gem_obj(plane->state->fb, 0);
-	iowrite32be(gem->dma_addr, rdev->regs + 0x6110);
+	drm_fb_dma_sync_non_coherent(&rdev->dev, old_plane_state, plane_state);
+
+	//gem = drm_fb_dma_get_gem_obj(plane->state->fb, 0);
+	iowrite32be(drm_fb_dma_get_gem_addr(plane_state->fb, plane_state, 0), rdev->regs + 0x6110);
 	iowrite32be(2, rdev->regs + 0x610c); // D1GRPH_ENDIAN_SWAP
 }
 
@@ -206,6 +209,7 @@ static struct r600fb_device *r600fb_device_create(struct drm_driver *drv,
 	if (ret)
 		return ERR_PTR(ret);
 	drm_plane_helper_add(primary_plane, &r600fb_primary_plane_helper_funcs);
+	drm_plane_enable_fb_damage_clips(primary_plane);
 
 	/* CRTC */
 
@@ -244,6 +248,22 @@ static struct r600fb_device *r600fb_device_create(struct drm_driver *drv,
 	return sdev;
 }
 
+struct drm_gem_object *r600fb_create_object(struct drm_device *dev, size_t size)
+{
+	struct drm_gem_dma_object *obj;
+
+	if (size == 0)
+		return ERR_PTR(-EINVAL);
+
+	obj = kzalloc(sizeof(*obj), GFP_KERNEL);
+	if (!obj)
+		return ERR_PTR(-ENOMEM);
+
+	obj->map_noncoherent = true;
+
+	return &obj->base;
+}
+
 /*
  * DRM driver
  */
@@ -259,6 +279,8 @@ static struct drm_driver r600fb_driver = {
 	.minor = DRIVER_MINOR,
 	.driver_features = DRIVER_ATOMIC | DRIVER_GEM | DRIVER_MODESET,
 	.fops = &r600fb_fops,
+
+	.gem_create_object = r600fb_create_object,
 };
 
 /*
@@ -280,7 +302,7 @@ static int r600fb_probe(struct platform_device *pdev)
 	if (ret)
 		return ret;
 
-	drm_fbdev_dma_setup(dev, 32);
+	drm_fbdev_generic_setup(dev, 32);
 
 	return 0;
 }
