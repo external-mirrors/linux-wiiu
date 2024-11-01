@@ -491,13 +491,17 @@ static int bringup_wait_for_ap(unsigned int cpu)
 {
 	struct cpuhp_cpu_state *st = per_cpu_ptr(&cpuhp_state, cpu);
 
+	printk("%s: waiting for CPU %u to reach CPUHP_AP_ONLINE_IDLE\n", __func__, cpu);
+
 	/* Wait for the CPU to reach CPUHP_AP_ONLINE_IDLE */
 	wait_for_ap_thread(st, true);
 	if (WARN_ON_ONCE((!cpu_online(cpu))))
 		return -ECANCELED;
+	printk("%s: CPU %u reached CPUHP_AP_ONLINE_IDLE\n", __func__, cpu);
 
 	/* Unpark the hotplug thread of the target cpu */
 	kthread_unpark(st->thread);
+	printk("%s: CPU %u unparked the hotplug thread\n", __func__, cpu);
 
 	/*
 	 * SMT soft disabling on X86 requires to bring the CPU out of the
@@ -512,6 +516,7 @@ static int bringup_wait_for_ap(unsigned int cpu)
 	if (st->target <= CPUHP_AP_ONLINE_IDLE)
 		return 0;
 
+	printk("%s: CPU %u started up\n", __func__, cpu);
 	return cpuhp_kick_ap(st, st->target);
 }
 

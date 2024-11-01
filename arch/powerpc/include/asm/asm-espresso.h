@@ -8,8 +8,8 @@
 /* The Espresso has an undocumented erratum where every stwcx needs a
  * dcbst immediately before it.
  */
-//#define PPCESPRESSO_ERRATA(ra,rb)	stringify_in_c(dcbst	ra, rb;)
-#define PPCESPRESSO_ERRATA(ra,rb)
+#define PPCESPRESSO_ERRATA(ra,rb)	stringify_in_c(dcbst	ra, rb;)
+//#define PPCESPRESSO_ERRATA(ra,rb)
 #else
 #define PPCESPRESSO_ERRATA(ra,rb)
 #endif

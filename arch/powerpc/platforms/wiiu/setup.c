@@ -17,6 +17,8 @@ Copyright (C) 2008, 2009	Sven Peter <svenpeter@gmail.com>
 #include <asm/prom.h>
 #include <asm/machdep.h>
 #include <asm/smp.h>
+#include <asm/cache.h>
+#include <asm/cacheflush.h>
 #include <asm/udbg.h>
 
 #include "drivers/espresso-pic.h"
@@ -27,6 +29,7 @@ Copyright (C) 2008, 2009	Sven Peter <svenpeter@gmail.com>
 #include "power.h"
 
 #ifdef CONFIG_SMP
+extern int IPIAcknowledge;
 static void __init wiiu_smp_probe(void) {
 	latteipc_init();
 	latteipc_setup_ipis();
@@ -36,62 +39,45 @@ static void __init wiiu_smp_probe(void) {
 
 // horrible code todo fix it
 static void wiiu_do_exi_bootstub(unsigned long entry) {
-	struct device_node *np;
-	const unsigned int *reg;
-	void __iomem *exi_iob, *compat, *aip;
+	void __iomem *exi_iob;
 	int i;
 
-	np = of_find_compatible_node(NULL, NULL, "nintendo,latte-exi");
-	if (!np) {
-		udbg_printf("%s: IPC node not found\n", __func__);
-		goto out;
-	}
-
-	reg = of_get_property(np, "reg", NULL);
-	exi_iob = ioremap(of_translate_address(np, &reg[0]), reg[1]);
+	exi_iob = ioremap(0x08100100, 16);
 	if (!exi_iob) {
 		pr_err("%s: couldn't map EXI!\n", __func__);
 		goto out;
 	}
 
-	compat = ioremap(0x0d800180, 4);
-	aip = ioremap(0x0d800070, 4);
-	if (!compat | !aip) {
-		pr_err("%s: couldn't map HW_COMPAT!\n", __func__);
-		goto out;
-	}
-
-	setbits32(aip, 1);
+	printk("value of 0x08100100: %x\n", ioread32be(exi_iob));
 
 	// lis r3, entry@h
-	iowrite32be(0x3c600000 | entry >> 16, exi_iob + EXI_BOOT_BASE + 4 * 0);
+	iowrite32be(0x3c600000 | entry >> 16, exi_iob + 4 * 0);
 	// ori r3, r3, entry@l
-	iowrite32be(0x60630000 | (entry & 0xffff), exi_iob + EXI_BOOT_BASE + 4 * 1);
+	iowrite32be(0x60630000 | (entry & 0xffff), exi_iob + 4 * 1);
 	// mtsrr0 r3
-	iowrite32be(0x7c7a03a6, exi_iob + EXI_BOOT_BASE + 4 * 2);
+	iowrite32be(0x7c7a03a6, exi_iob + 4 * 2);
 	// li r3, 0
-	iowrite32be(0x38600000, exi_iob + EXI_BOOT_BASE + 4 * 3);
+	iowrite32be(0x38600000, exi_iob + 4 * 3);
 	// mtsrr1 r3
-	iowrite32be(0x7c7b03a6, exi_iob + EXI_BOOT_BASE + 4 * 4);
+	iowrite32be(0x7c7b03a6, exi_iob + 4 * 4);
 	// rfi
-	iowrite32be(0x4c000064, exi_iob + EXI_BOOT_BASE + 4 * 5);
+	iowrite32be(0x4c000064, exi_iob + 4 * 5);
 
 	for (i = 6; i < 0x10; ++i)
-		iowrite32be(0, exi_iob + EXI_BOOT_BASE + 4 * i);
-
-	setbits32(compat, 0x100000); //ok
+		iowrite32be(0, exi_iob + 4 * i);
 	printk("weh\n");
-	clrbits32(aip, 1);
 out:
-	iounmap(compat);
 	iounmap(exi_iob);
-	of_node_put(np);
 }
 
 extern void __secondary_start_wiiu(void);
 static int wiiu_kick_cpu(int nr) {
+	int n = 0;
+	printk("%s: L2CR: %lx\n", __func__, mfspr(SPRN_L2CR));
 	printk("%s: stubbing %d\n", __func__, nr);
 	wiiu_do_exi_bootstub(virt_to_phys(__secondary_start_wiiu));
+	__secondary_status = -1;
+	dcbst(&__secondary_status);
 	printk("%s: starting %d\n", __func__, nr);
 	if (nr == 1) {
 		mtspr(SPRN_SCR_ESPRESSO, mfspr(SPRN_SCR_ESPRESSO) | 0x00400000);
@@ -99,16 +85,45 @@ static int wiiu_kick_cpu(int nr) {
 		mtspr(SPRN_SCR_ESPRESSO, mfspr(SPRN_SCR_ESPRESSO) | 0x00200000);
 	} else return -ENOENT;
 
-	printk("%s: secondary %ld\n", __func__, __secondary_hold_acknowledge);
+	/* Wait a bit for the CPU to start */
+	while ((__secondary_hold_acknowledge != nr) && (n++, n < 1000)) {
+		dcbi(&__secondary_hold_acknowledge);
+		udelay(1000);
+	}
 
+	printk("%s: secondary %ld\n", __func__, __secondary_hold_acknowledge);
+	udelay(1000000);
+	dcbi(&__secondary_status);
+	printk("%s: status %lx ipi acknowledge: %d\n", __func__, __secondary_status, IPIAcknowledge);
 	return 0;
+}
+
+void TAUException(struct pt_regs *regs)
+{
+	unsigned int cpu = smp_processor_id();
+	unsigned long scr = mfspr(SPRN_SCR_ESPRESSO);
+	scr &= ~(1 << (20 - cpu));
+	mtspr(SPRN_SCR_ESPRESSO, scr);
+	//printk("%s: ipi acknowledge from %d (%08lx)\n", __func__, cpu, scr);
+
+#ifdef CONFIG_SMP
+	smp_ipi_demux();
+#endif
+}
+
+void wiiu_ipi_cpu(int cpu)
+{
+	unsigned long scr = mfspr(SPRN_SCR_ESPRESSO);
+	scr |= 1 << (20 - cpu);
+	mtspr(SPRN_SCR_ESPRESSO, scr);
+	//printk("%s: ipi to %d (%08lx)\n", __func__, cpu, scr);
 }
 
 /* the Espresso */
 struct smp_ops_t espresso_smp_ops = {
 	.probe          = wiiu_smp_probe,
 	.message_pass	= NULL,	/* Use smp_muxed_ipi_message_pass */
-	.cause_ipi	= latteipc_ipi_cpu,
+	.cause_ipi	= wiiu_ipi_cpu,
 	.cause_nmi_ipi	= NULL,
 	.kick_cpu	= wiiu_kick_cpu,
 	/*.setup_cpu	= smp_psurge_setup_cpu,

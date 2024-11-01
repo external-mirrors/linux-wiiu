@@ -45,6 +45,8 @@
 #include <asm/pgtable.h>
 #include <asm/prom.h>
 #include <asm/smp.h>
+#include <asm/cache.h>
+#include <asm/cacheflush.h>
 #include <asm/time.h>
 #include <asm/machdep.h>
 #include <asm/cputhreads.h>
@@ -823,6 +825,7 @@ static void cpu_idle_thread_init(unsigned int cpu, struct task_struct *idle)
 #endif
 	ti->cpu = cpu;
 	secondary_ti = current_set[cpu] = ti;
+	printk("smp: secondary_ti: %x", (u32)ti);
 }
 
 int __cpu_up(unsigned int cpu, struct task_struct *tidle)
@@ -864,7 +867,7 @@ int __cpu_up(unsigned int cpu, struct task_struct *tidle)
 	smp_mb();
 
 	/* wake up cpus */
-	DBG("smp: kicking cpu %d\n", cpu);
+	printk("smp: kicking cpu %d\n", cpu);
 	rc = smp_ops->kick_cpu(cpu);
 	if (rc) {
 		pr_err("smp: failed starting cpu %d (rc %d)\n", cpu, rc);
@@ -876,11 +879,13 @@ int __cpu_up(unsigned int cpu, struct task_struct *tidle)
 	 * use this value that I found through experimentation.
 	 * -- Cort
 	 */
-	if (system_state < SYSTEM_RUNNING)
-		for (c = 50000; c && !cpu_callin_map[cpu]; c--)
+	if (system_state < SYSTEM_RUNNING) {
+		for (c = 50000; c && !cpu_callin_map[cpu]; c--) {
+			// dcbi((void*)(&cpu_callin_map[cpu]));
 			udelay(100);
+		}
 #ifdef CONFIG_HOTPLUG_CPU
-	else
+	} else { 
 		/*
 		 * CPUs can take much longer to come up in the
 		 * hotplug case.  Wait five seconds.
@@ -888,19 +893,22 @@ int __cpu_up(unsigned int cpu, struct task_struct *tidle)
 		for (c = 5000; c && !cpu_callin_map[cpu]; c--)
 			msleep(1);
 #endif
+	}
 
 	if (!cpu_callin_map[cpu]) {
 		printk(KERN_ERR "Processor %u is stuck.\n", cpu);
 		return -ENOENT;
 	}
 
-	DBG("Processor %u found.\n", cpu);
+	printk("Processor %u found.\n", cpu);
 
 	if (smp_ops->give_timebase)
 		smp_ops->give_timebase();
 
 	/* Wait until cpu puts itself in the online & active maps */
 	spin_until_cond(cpu_online(cpu));
+
+	printk("Processor %u online.\n", cpu);
 
 	return 0;
 }
@@ -1050,22 +1058,34 @@ static bool shared_caches;
 /* Activate a secondary processor. */
 void start_secondary(void *unused)
 {
-	unsigned int cpu = smp_processor_id();
+	unsigned int cpu;
+	__secondary_status = 1000;
+
+	cpu = smp_processor_id();
+
+	__secondary_status = cpu + 5;
 
 	mmgrab(&init_mm);
 	current->active_mm = &init_mm;
+
+	__secondary_status = cpu + 10;
 
 	smp_store_cpu_info(cpu);
 	set_dec(tb_ticks_per_jiffy);
 	preempt_disable();
 	cpu_callin_map[cpu] = 1;
 
+	__secondary_status = cpu + 15;
+
 	if (smp_ops->setup_cpu)
 		smp_ops->setup_cpu(cpu);
 	if (smp_ops->take_timebase)
 		smp_ops->take_timebase();
 
+	__secondary_status = cpu + 20;
 	secondary_cpu_time_init();
+
+	__secondary_status = cpu + 25;
 
 #ifdef CONFIG_PPC64
 	if (system_state == SYSTEM_RUNNING)
@@ -1085,12 +1105,14 @@ void start_secondary(void *unused)
 	 */
 	if (!cpumask_equal(cpu_l2_cache_mask(cpu), cpu_sibling_mask(cpu)))
 		shared_caches = true;
-
 	smp_wmb();
+
 	notify_cpu_starting(cpu);
 	set_cpu_online(cpu, true);
 
-	local_irq_enable();
+	__secondary_status = cpu + 30;
+
+	arch_local_irq_enable();
 
 	/* We can enable ftrace for secondary cpus now */
 	this_cpu_enable_ftrace();

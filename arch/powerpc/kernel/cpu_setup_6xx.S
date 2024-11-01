@@ -62,9 +62,9 @@ _GLOBAL(__setup_cpu_750fx)
 _GLOBAL(__setup_cpu_espresso)
 	mflr	r5
 	bl	__init_fpu_registers
+	bl	setup_espresso
 	bl	setup_common_caches
 	bl	setup_750_7400_hid0
-	bl	setup_espresso
 	mtlr	r5
 	blr
 _GLOBAL(__setup_cpu_7400)
@@ -222,6 +222,36 @@ setup_espresso:
     mtspr SPRN_HID5_ESPRESSO, r8
     sync
 
+	cmpwi 0, r24, 0
+	bne espresso_not_core_0
+	
+	mfspr r8, SPRN_SCR_ESPRESSO
+	lis r9, 0x4000
+	andc r8, r8, r9
+	mtspr SPRN_SCR_ESPRESSO, r8
+	sync
+	isync
+
+	mfspr r8, SPRN_SCR_ESPRESSO
+	oris r8, r8, 0x8000
+	mtspr SPRN_SCR_ESPRESSO, r8
+	sync
+	isync
+
+	mfspr r8, SPRN_CAR_ESPRESSO
+	oris r8, r8, 0xfc10
+	mtspr SPRN_CAR_ESPRESSO, r8
+	sync
+	isync
+
+	mfspr r8, SPRN_BCR_ESPRESSO
+	oris r8, r8, 0x0800
+	mtspr SPRN_BCR_ESPRESSO, r8
+	sync
+	isync
+
+espresso_not_core_0:
+
     lis r8, 0xb3b0 // 64B fetch, depth 4, SBE, ST0, LPE, L2MUM, L2CFI
     mtspr SPRN_HID4_GEKKO, r8
     sync
@@ -235,7 +265,7 @@ setup_espresso:
     sync
 
     isync
-    blr
+	blr
 
 /* MPC 745x
  * Enable Store Gathering (SGE), Branch Folding (FOLD)
@@ -359,6 +389,10 @@ _GLOBAL(__save_cpu_setup)
 
 	/* Save HID0 (common to all CONFIG_6xx cpus) */
 	mfspr	r3,SPRN_HID0
+	/* Mask out the cache & DPM bits */
+	lis r4, 0xffef
+	ori r4, r4, 0x3fff
+	and r3, r3, r4
 	stw	r3,CS_HID0(r5)
 
 	/* Now deal with CPU type dependent registers */

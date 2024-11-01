@@ -75,15 +75,24 @@
             clock-frequency = <1243125000>;     /* 1.243125GHz */
             bus-frequency = <248625000>;        /* 248.625MHz core-to-bus 5x */
             timebase-frequency = <62156250>;    /* 1/4 of the bus clock */
-            i-cache-size = <2097152>; /* 2048K icache */
+            i-cache-size = <32768>; /* 32K icache */
             i-cache-line-size = <32>;
             i-cache-block-size = <32>;
             i-cache-sets = <128>;
-            d-cache-size = <2097152>; /* 2048K dcache */
+            d-cache-size = <32768>; /* 32K dcache */
             d-cache-line-size = <32>;
             d-cache-block-size = <32>;
             d-cache-sets = <128>;
-            next-level-cache = <&L2_0>;
+            next-level-cache = <&L2_1>;
+            L2_1:l2-cache {
+                compatible = "cache";
+                cache-level = <2>;
+                cache-unified;
+                cache-size = <0x200000>; /* 2048KB L2 */
+                cache-line-size = <64>;
+                cache-block-size = <32>;
+                cache-sets = <2048>;
+            };
         };
         PowerPC,espresso@2 {
             device_type = "cpu";
@@ -99,7 +108,16 @@
             d-cache-line-size = <32>;
             d-cache-block-size = <32>;
             d-cache-sets = <128>;
-            next-level-cache = <&L2_0>;
+            next-level-cache = <&L2_2>;
+            L2_2:l2-cache {
+                compatible = "cache";
+                cache-level = <2>;
+                cache-unified;
+                cache-size = <0x80000>; /* 512KB L2 */
+                cache-line-size = <64>;
+                cache-block-size = <32>;
+                cache-sets = <2048>;
+            };
         };
     };
 
@@ -271,8 +289,8 @@
                    0x0d800400 0x30>;
 
             interrupt-parent = <&latte_ahball_pic>;
-            /* IPCPPC IPC_PPC2 IPC_PPC1 IPC_PPC0 */
-            interrupts = <30 58 60 62>;
+            /* IPCPPC IPC_PPC0 IPC_PPC1 IPC_PPC2 */
+            interrupts = <30 62 60 58>;
         };
 
         latte_ahball_pic: pic@0d800440 {

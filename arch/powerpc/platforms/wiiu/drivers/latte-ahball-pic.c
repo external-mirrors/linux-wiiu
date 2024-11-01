@@ -83,12 +83,61 @@ static void latte_ahball_pic_unmask(struct irq_data *d) {
 	}
 }
 
+static int latte_ahball_pic_set_affinity(struct irq_data *data, const struct cpumask *dest, bool force) {
+	/* Implemented by someone who has very little idea what they're doing! */
+	unsigned int cpu;
+	int status = IRQ_SET_MASK_OK;
+	bool setCPU = false;
+	u32 irq = irqd_to_hwirq(data);
+	for_each_present_cpu(cpu) {
+		lt_pic_t *pic = *per_cpu_ptr(&lt_pic_cpu, cpu);
+		printk("%s: PIC addr: %x", __func__, (u32)(pic));
+		printk("%s: Testing cpu %u for IRQ %d\n", __func__, cpu, irq);
+		if (cpumask_test_cpu(cpu, dest)) {
+			if (force || cpu_online(cpu)) {
+				if (irq < LATTE_AHBALL_NR_IRQS) {
+					u32 mask = 1 << irq;
+					setbits32(&pic->ahball_imr, mask);
+				} else {
+					u32 mask = 1 << (irq - 32);
+					setbits32(&pic->ahblt_imr, mask);
+				}
+				printk("%s: Added cpu %u to IRQ %d\n", __func__, cpu, irq);
+				setCPU = true;
+			} else {
+				status = -1;
+			}
+		} else {
+			if (irq < LATTE_AHBALL_NR_IRQS) {
+				u32 mask = 1 << irq;
+				clrbits32(&pic->ahball_imr, mask);
+			} else {
+				u32 mask = 1 << (irq - 32);
+				clrbits32(&pic->ahblt_imr, mask);
+			}
+			printk("%s: Removed cpu %u from IRQ %d\n", __func__, cpu, irq);
+		}
+	}
+	if (!setCPU) {
+		lt_pic_t *pic = *per_cpu_ptr(&lt_pic_cpu, 0);
+		if (irq < LATTE_AHBALL_NR_IRQS) {
+			u32 mask = 1 << irq;
+			setbits32(&pic->ahball_imr, mask);
+		} else {
+			u32 mask = 1 << (irq - 32);
+			setbits32(&pic->ahblt_imr, mask);
+		}
+	}
+	return status;
+}
+
 static struct irq_chip latte_ahball_pic = {
 	.name			= "latte-ahball-pic",
 	.irq_ack		= latte_ahball_pic_ack,
 	.irq_mask_ack	= latte_ahball_pic_mask_and_ack,
 	.irq_mask		= latte_ahball_pic_mask,
 	.irq_unmask		= latte_ahball_pic_unmask,
+	.irq_set_affinity = latte_ahball_pic_set_affinity
 };
 
 /* Domain Ops
@@ -199,7 +248,7 @@ void __init latte_ahball_pic_init(void) {
 		//Compute pic address
 		*pic = regbase + (sizeof(lt_pic_t) * cpu);
 
-		//Mask and Ack CPU IRQs
+		//Mask and Ack CPU IRQs execpt the IPC interrupts for other cores
 		out_be32(&(*pic)->ahball_imr, 0);
 		out_be32(&(*pic)->ahball_icr, 0xFFFFFFFF);
 		out_be32(&(*pic)->ahblt_imr, 0);

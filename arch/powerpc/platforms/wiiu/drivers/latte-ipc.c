@@ -11,6 +11,8 @@
 #include <linux/interrupt.h>
 #include <asm/prom.h>
 #include <asm/fixmap.h>
+#include <asm/cache.h>
+#include <asm/cacheflush.h>
 #include <asm/udbg.h>
 
 typedef struct __attribute__((packed)) {
@@ -32,6 +34,7 @@ typedef struct __attribute__((packed)) {
 // todo: convert wood to lt_ipc_t
 static void __iomem *latteipc_io_wood_base;
 static DEFINE_PER_CPU(lt_ipc_t *, latteipc_io_latte);
+int IPIAcknowledge = 0;
 
 /*
  * Sends a message to the Starbuck. This uses the legacy/Wood IPC, since we're keeping the per-core IPCs for ourselves.
@@ -58,13 +61,15 @@ void latteipc_ipi_cpu(int cpu) {
 }
 
 static irqreturn_t latteipc_ipi_intr(int irq, void *d) {
-	lt_ipc_t *ipc = this_cpu_ptr(latteipc_io_latte);
+	lt_ipc_t *ipc = *this_cpu_ptr(&latteipc_io_latte);
+	unsigned int cpu = smp_processor_id();
 	// ack the irq
 	setbits32(&ipc->ppcctrl, LT_IPC_PPCCTRL_Y1);
 
 #ifdef CONFIG_SMP
 	smp_ipi_demux();
 #endif
+	printk("%s: ipi acknowledge from %d irq %d\n", __func__, cpu, irq);
 	return IRQ_HANDLED;
 }
 
@@ -87,7 +92,6 @@ void __init latteipc_setup_ipis(void) {
 		// Ack and enable interrupts for Y1
 		setbits32(&(*ipc)->ppcctrl, LT_IPC_PPCCTRL_IY1 | LT_IPC_PPCCTRL_Y1);
 		res = ioread32(&(*ipc)->ppcctrl);
-
 		irq = irq_of_parse_and_map(np, cpu + 1); // +1 to skip over compat-mode IRQ
 		if (!irq) {
 			pr_err("%s: Failed to map IRQ!\n", __func__);
@@ -96,8 +100,10 @@ void __init latteipc_setup_ipis(void) {
 
 		pr_info("requesting IRQ #%d (%08lx)\n", irq, res);
 
-		err = request_irq(irq, latteipc_ipi_intr, IRQF_PERCPU | IRQF_NO_THREAD | IRQF_NO_SUSPEND, "IPI", NULL);
+		err = request_irq(irq, latteipc_ipi_intr, IRQF_PERCPU | IRQF_NO_THREAD | IRQF_NO_SUSPEND | IRQF_NOBALANCING, "IPI", NULL);
 		WARN(err < 0, "unable to request IPI %d for core %u\n", irq, cpu);
+		err = irq_force_affinity(irq, cpumask_of(cpu));
+		WARN(err < 0, "unable to set affinity for IPI %d for core %u\n", irq, cpu);
 	}
 
 	pr_info("<- %s\n", __func__);

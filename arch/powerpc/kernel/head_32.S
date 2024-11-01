@@ -244,7 +244,9 @@ __secondary_hold_spinloop:
 	.globl	__secondary_hold_acknowledge
 __secondary_hold_acknowledge:
 	.long	-1
-
+	.globl __secondary_status
+__secondary_status:
+	.long	-1
 /*
  * Exception entry code.  This code runs with address translation
  * turned off, i.e. using physical addresses.
@@ -807,9 +809,26 @@ _ENTRY(copy_and_flush)
 #ifdef CONFIG_SMP
 	.globl __secondary_start_wiiu
 __secondary_start_wiiu:
-	mfspr	r3, 0x3FF
+	mfspr r3, 0x3b0
+	oris r3, r3, 0xe000
+	mtspr 0x3b0, r3
+	isync
+	mfspr	r3, 0x3ef
 	stw	r3, __secondary_hold_acknowledge@l(0)
 	mr	r24, r3			/* cpu # */
+
+	// Disable the L2 cache
+	li r3, 0
+	bl _set_L2CR
+
+	// Enable the L2 cache with the L2CR I want
+	lis r3, 0x8020
+	cmpwi 0, r24, 1
+	bne espresso_not_core_1
+	oris r3, r3, 0x2000
+espresso_not_core_1:
+	bl _set_L2CR
+
 	b	__secondary_start
 
 	.globl __secondary_start_mpc86xx
@@ -840,12 +859,21 @@ __secondary_start_pmac_0:
 
 	.globl	__secondary_start
 __secondary_start:
+	/* All code referencing "__secondary_status" is for dev/debug only
+	   and should be removed before shipping. */
 	/* Copy some CPU settings from CPU 0 */
 	bl	__restore_cpu_setup
 
 	lis	r3,-KERNELBASE@h
 	mr	r4,r24
 	bl	call_setup_cpu		/* Call setup_cpu for this CPU */
+	
+	li r3, 3
+	stw r3, __secondary_status@l(0)
+	sync
+	li r3, __secondary_status@l
+	dcbf 0, r3
+
 #ifdef CONFIG_6xx
 	lis	r3,-KERNELBASE@h
 	bl	init_idle_6xx
@@ -855,6 +883,10 @@ __secondary_start:
 	lis	r1,secondary_ti@ha
 	tophys(r1,r1)
 	lwz	r1,secondary_ti@l(r1)
+	li r3, __secondary_status@l
+	stw r1, __secondary_status@l(0)
+	sync
+	dcbf 0, r3
 	tophys(r2,r1)
 	lwz	r2,TI_TASK(r2)
 
@@ -873,15 +905,16 @@ __secondary_start:
 	mtspr	SPRN_SPRG_THREAD,r4
 	li	r3,0
 	mtspr	SPRN_SPRG_RTAS,r3	/* 0 => not in RTAS */
-
+	.globl __secondary_statt_mmu
+__secondary_start_mmu:
 	/* enable MMU and jump to start_secondary */
 	li	r4,MSR_KERNEL
 	lis	r3,start_secondary@h
 	ori	r3,r3,start_secondary@l
 	mtspr	SPRN_SRR0,r3
 	mtspr	SPRN_SRR1,r4
-	SYNC
-	RFI
+	sync
+	rfi
 #endif /* CONFIG_SMP */
 
 #ifdef CONFIG_KVM_BOOK3S_HANDLER
