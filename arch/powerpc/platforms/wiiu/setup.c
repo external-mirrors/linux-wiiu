@@ -151,6 +151,7 @@ struct smp_ops_t espresso_smp_ops = {
 	.cause_ipi	= wiiu_ipi_cpu,
 	.cause_nmi_ipi	= NULL,
 	.kick_cpu	= wiiu_kick_cpu,
+	.setup_cpu	= latte_pic_setup_cpu,
 };
 
 #endif // CONFIG_SMP

@@ -19,5 +19,6 @@ struct lt_pic {
 #define LATTE_AHBLT_NR_IRQS     32
 
 void latte_pic_init(void);
+void latte_pic_setup_cpu(int cpu);
 
 #endif

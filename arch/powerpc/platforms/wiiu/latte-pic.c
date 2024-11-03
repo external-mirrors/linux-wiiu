@@ -15,12 +15,15 @@
 #define pr_fmt(fmt) DRV_MODULE_NAME ": " fmt
 
 #include <linux/kernel.h>
+#include <linux/interrupt.h>
+#include <linux/io.h>
 #include <linux/irq.h>
+#include <linux/irqchip.h>
+#include <linux/irqchip/chained_irq.h>
+#include <linux/irqdomain.h>
 #include <linux/of.h>
 #include <linux/of_address.h>
 #include <linux/of_irq.h>
-#include <linux/irqdomain.h>
-#include <linux/io.h>
 #include "latte-pic.h"
 
 static DEFINE_PER_CPU(struct lt_pic *, lt_pic_cpu);
@@ -102,39 +105,60 @@ static void latte_pic_mask_and_ack(struct irq_data *d)
 	latte_pic_ack_irq(pic, irq);
 }
 
-static int latte_pic_set_affinity(struct irq_data *data, const struct cpumask *dest, bool force)
+static void latte_pic_enable(struct irq_data *d)
 {
-	// HACK: we shouldn't just give every irq to cpu 0, it's unfair!
-	int cpu, target_cpu = 0;//irq_choose_cpu(dest);
-	struct lt_pic *target_pic = *per_cpu_ptr(&lt_pic_cpu, target_cpu);
-	u32 irq = irqd_to_hwirq(data);
+	u32 irq = irqd_to_hwirq(d);
+	int cpu;
 
-	if (!cpumask_test_cpu(target_cpu, dest))
-		pr_debug("%s: Kernel didn't want cpu %d. Doing it anyway\n", __func__, cpu);
-
-	for_each_present_cpu(cpu) {
+	for_each_cpu(cpu, irq_data_get_effective_affinity_mask(d)) {
 		struct lt_pic *pic = *per_cpu_ptr(&lt_pic_cpu, cpu);
 
-		// First, unsubscribe everyone.
+		latte_pic_unmask_irq(pic, irq);
+		pr_debug("%s: enabled irq %d for cpu %d\n", __func__, irq, cpu);
+	}
+}
+
+static void latte_pic_disable(struct irq_data *d)
+{
+	u32 irq = irqd_to_hwirq(d);
+	int cpu;
+
+	for_each_cpu(cpu, irq_data_get_effective_affinity_mask(d)) {
+		struct lt_pic *pic = *per_cpu_ptr(&lt_pic_cpu, cpu);
+
 		latte_pic_mask_irq(pic, irq);
-		latte_pic_ack_irq(pic, irq);
+		//latte_pic_ack_irq(pic, irq);
 		pr_debug("%s: removed irq %d from cpu %d\n", __func__, irq, cpu);
 	}
+}
 
-	// Give it to our target.
-	latte_pic_unmask_irq(target_pic, irq);
-	pr_debug("%s: giving irq %d to cpu %d\n", __func__, irq, target_cpu);
+static int latte_pic_set_affinity(struct irq_data *data, const struct cpumask *dest, bool force)
+{
+	int target_cpu = irq_choose_cpu(dest);
+
+	if (!cpumask_test_cpu(target_cpu, dest))
+		pr_debug("%s: Kernel didn't want cpu %d. Doing it anyway\n", __func__, target_cpu);
+
+	latte_pic_disable(data);
+	irq_data_update_effective_affinity(data, cpumask_of(target_cpu));
+
+	if (!irqd_irq_disabled(data))
+		latte_pic_enable(data);
 
 	return IRQ_SET_MASK_OK;
 }
 
 static struct irq_chip latte_pic = {
 	.name			= "latte-pic",
+	.irq_enable		= latte_pic_enable,
+	.irq_disable		= latte_pic_disable,
 	.irq_ack		= latte_pic_ack,
 	.irq_mask_ack		= latte_pic_mask_and_ack,
 	.irq_mask		= latte_pic_mask,
 	.irq_unmask		= latte_pic_unmask,
-	.irq_set_affinity	= latte_pic_set_affinity
+	.irq_set_affinity	= latte_pic_set_affinity,
+
+	.flags			= IRQCHIP_AFFINITY_PRE_STARTUP,
 };
 
 /*
@@ -235,13 +259,19 @@ static void latte_irq_cascade(struct irq_desc *desc)
 	raw_spin_unlock(&desc->lock);
 }
 
+static int irq_cascade;
+
+void latte_pic_setup_cpu(int cpu)
+{
+	enable_percpu_irq(irq_cascade, IRQ_TYPE_NONE);
+}
+
 void __init latte_pic_init(void)
 {
 	struct device_node *np =
 		of_find_compatible_node(NULL, NULL, "nintendo,latte-pic");
 	struct irq_domain *host;
 	struct resource res;
-	int irq_cascade;
 	void __iomem *regbase;
 	unsigned int cpu;
 
@@ -273,7 +303,11 @@ void __init latte_pic_init(void)
 
 		/* Mask and Ack CPU IRQs */
 		out_be32(&(*pic)->ahball_imr, 0);
+		out_be32(&(*pic)->ahblt_imr,  0);
 		out_be32(&(*pic)->ahball_icr, 0xFFFFFFFF);
+		out_be32(&(*pic)->ahblt_icr,  0xFFFFFFFF);
+
+		pr_debug("%s: pic for cpu %d at %08lx ready\n", __func__, cpu, virt_to_phys(*pic));
 	}
 
 	host = irq_domain_add_linear(np,
@@ -285,6 +319,7 @@ void __init latte_pic_init(void)
 	}
 
 	irq_cascade = irq_of_parse_and_map(np, 0);
+	irq_set_percpu_devid(irq_cascade); //?
 	irq_set_chained_handler_and_data(irq_cascade, latte_irq_cascade, host);
 
 out:

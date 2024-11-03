@@ -9,8 +9,11 @@ config WIIU
 	select USB_ARCH_HAS_EHCI if USB_SUPPORT
 	select USB_EHCI_BIG_ENDIAN_MMIO if USB_SUPPORT
 	select USB_OHCI_BIG_ENDIAN_MMIO if USB_SUPPORT
+
 	select ESPRESSO_ERRATA
 	select PPC_SMP_MUXED_IPI if SMP
+	select GENERIC_IRQ_EFFECTIVE_AFF_MASK if SMP
+
 	help
 	  Select WIIU if configuring for the Nintendo Wii U.
 	  More information at: <https://linux-wiiu.org/>
