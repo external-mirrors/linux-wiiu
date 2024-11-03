@@ -134,7 +134,8 @@ static void latte_pic_disable(struct irq_data *d)
 
 static int latte_pic_set_affinity(struct irq_data *data, const struct cpumask *dest, bool force)
 {
-	int target_cpu = irq_choose_cpu(dest);
+	// HACK
+	int target_cpu = 0; //irq_choose_cpu(dest);
 
 	if (!cpumask_test_cpu(target_cpu, dest))
 		pr_debug("%s: Kernel didn't want cpu %d. Doing it anyway\n", __func__, target_cpu);
