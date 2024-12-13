@@ -242,11 +242,12 @@ SYM_FUNC_END(setup_750fx)
  */
 SYM_FUNC_START_LOCAL(setup_espresso)
 	mfspr r8, SPRN_HID5_ESPRESSO
-	oris r8, r8, 0xC000 // enable HID5 and PIR
+	oris r8, r8, 0xe000 // enable HID5 and PIR
 	mtspr SPRN_HID5_ESPRESSO, r8
 	sync
 
 	// ash: where does r24 come from here?
+	// loganius: it comes from __secondary_start_wiiu
 	cmpwi 0, r24, 0
 	bne espresso_not_core_0
 

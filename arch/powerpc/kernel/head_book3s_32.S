@@ -810,7 +810,7 @@ __secondary_start_wiiu:
 
 	mfspr	r3, SPRN_PIR_ESPRESSO
 	stw	r3, __secondary_hold_acknowledge@l(0)
-	mr	r24, r3 // ash: this might be where it comes from in setup_cpu_espresso..?
+	mr	r24, r3 // ash: this might be where it comes from in setup_cpu_espresso..? loganius: yes, yes it is
 
 	// Disable and re-enable L2 cache
 	li	r3, 0
