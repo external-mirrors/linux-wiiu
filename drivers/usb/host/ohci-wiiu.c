@@ -28,7 +28,7 @@
 #include <linux/usb/ohci_pdriver.h>
 #include <linux/usb.h>
 #include <linux/usb/hcd.h>
-#include <linux/sched/clock.h>
+#include <linux/timekeeping.h>
 
 #include <asm/time.h>
 
@@ -101,7 +101,7 @@ void wiiu_ohci_control_quirk(struct ohci_hcd *ohci) {
 
         /* spin until the controller is done with the control list  */
         current = ohci_readl(ohci, &ohci->regs->ed_controlcurrent);
-        for (u64 end = sched_clock() + 10000; sched_clock() < end && !current;) {
+        for (u64 end = ktime_get_ns() + 10000; ktime_get_ns() < end && !current;) {
             cpu_relax();
             current = ohci_readl(ohci,
                          &ohci->regs->ed_controlcurrent);
