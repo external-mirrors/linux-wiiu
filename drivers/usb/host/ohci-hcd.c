@@ -1197,11 +1197,7 @@ static const struct hc_driver ohci_hc_driver = {
 	 * generic hardware linkage
 	*/
 	.irq =                  ohci_irq,
-#ifdef CONFIG_WIIU
-	.flags =                HCD_MEMORY | HCD_DMA | HCD_USB11 | HCD_NO_COHERENT_MEM,
-#else
 	.flags =                HCD_MEMORY | HCD_DMA | HCD_USB11,
-#endif
 
 	/*
 	* basic lifecycle operations
@@ -1276,6 +1272,11 @@ MODULE_LICENSE ("GPL");
 #define SM501_OHCI_DRIVER	ohci_hcd_sm501_driver
 #endif
 
+#ifdef CONFIG_USB_OHCI_HCD_WIIU
+#include "ohci-wiiu.c"
+#define WIIU_DRIVER wiiu_ohci_driver
+#endif
+
 static int __init ohci_hcd_mod_init(void)
 {
 	int retval = 0;
@@ -1313,9 +1314,19 @@ static int __init ohci_hcd_mod_init(void)
 		goto error_sm501;
 #endif
 
+#ifdef WIIU_DRIVER
+	retval = platform_driver_register(&WIIU_DRIVER);
+	if (retval < 0)
+		goto error_wiiu;
+#endif
+
 	return retval;
 
 	/* Error path */
+#ifdef WIIU_DRIVER
+	platform_driver_unregister(&WIIU_DRIVER);
+ error_wiiu:
+#endif
 #ifdef SM501_OHCI_DRIVER
 	platform_driver_unregister(&SM501_OHCI_DRIVER);
  error_sm501:
@@ -1353,6 +1364,9 @@ static void __exit ohci_hcd_mod_exit(void)
 #endif
 #ifdef PS3_SYSTEM_BUS_DRIVER
 	ps3_ohci_driver_unregister(&PS3_SYSTEM_BUS_DRIVER);
+#endif
+#ifdef WIIU_DRIVER
+	platform_driver_unregister(&WIIU_DRIVER);
 #endif
 	debugfs_remove(ohci_debug_root);
 	clear_bit(USB_OHCI_LOADED, &usb_hcds_loaded);

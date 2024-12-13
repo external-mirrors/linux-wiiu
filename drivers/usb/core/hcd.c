@@ -1308,15 +1308,26 @@ static void hcd_free_coherent(struct usb_bus *bus, dma_addr_t *dma_handle,
 	*dma_handle = 0;
 }
 
+static int urb_needs_setup_dma_unmap(struct usb_hcd *hcd, struct urb *urb)
+{
+	return !(urb->transfer_flags) ||
+	       ((hcd->driver->flags & HCD_NO_COHERENT_MEM) &&
+		urb->setup_dma && urb->setup_dma != ~(dma_addr_t)0);
+}
+
 void usb_hcd_unmap_urb_setup_for_dma(struct usb_hcd *hcd, struct urb *urb)
 {
 	if (IS_ENABLED(CONFIG_HAS_DMA) &&
-	    (urb->transfer_flags & URB_SETUP_MAP_SINGLE))
+	    ((urb->transfer_flags & URB_SETUP_MAP_SINGLE) ||
+		urb_needs_setup_dma_unmap(hcd, urb))) {
 		dma_unmap_single(hcd->self.sysdev,
 				urb->setup_dma,
 				sizeof(struct usb_ctrlrequest),
 				DMA_TO_DEVICE);
-	else if (urb->transfer_flags & URB_SETUP_MAP_LOCAL)
+		if ((hcd->driver->flags & HCD_NO_COHERENT_MEM) &&
+		    urb->transfer_flags)
+			urb->setup_dma = ~(dma_addr_t)0;
+	} else if (urb->transfer_flags & URB_SETUP_MAP_LOCAL)
 		hcd_free_coherent(urb->dev->bus,
 				&urb->setup_dma,
 				(void **) &urb->setup_packet,
@@ -1327,6 +1338,20 @@ void usb_hcd_unmap_urb_setup_for_dma(struct usb_hcd *hcd, struct urb *urb)
 	urb->transfer_flags &= ~(URB_SETUP_MAP_SINGLE | URB_SETUP_MAP_LOCAL);
 }
 EXPORT_SYMBOL_GPL(usb_hcd_unmap_urb_setup_for_dma);
+
+static int urb_needs_transfer_dma_map(struct usb_hcd *hcd, struct urb *urb)
+{
+	return !(urb->transfer_flags & URB_NO_TRANSFER_DMA_MAP) ||
+	       ((hcd->driver->flags & HCD_NO_COHERENT_MEM) &&
+		urb->transfer_dma == ~(dma_addr_t)0);
+}
+
+static int urb_needs_transfer_dma_unmap(struct usb_hcd *hcd, struct urb *urb)
+{
+	return !(urb->transfer_flags & URB_NO_TRANSFER_DMA_MAP) ||
+	       ((hcd->driver->flags & HCD_NO_COHERENT_MEM) &&
+		urb->transfer_dma && urb->transfer_dma != ~(dma_addr_t)0);
+}
 
 static void unmap_urb_for_dma(struct usb_hcd *hcd, struct urb *urb)
 {
@@ -1356,12 +1381,16 @@ void usb_hcd_unmap_urb_for_dma(struct usb_hcd *hcd, struct urb *urb)
 				urb->transfer_buffer_length,
 				dir);
 	else if (IS_ENABLED(CONFIG_HAS_DMA) &&
-		 (urb->transfer_flags & URB_DMA_MAP_SINGLE))
+		 ((urb->transfer_flags & URB_DMA_MAP_SINGLE) ||
+		 urb_needs_transfer_dma_unmap(hcd, urb))) {
 		dma_unmap_single(hcd->self.sysdev,
 				urb->transfer_dma,
 				urb->transfer_buffer_length,
 				dir);
-	else if (urb->transfer_flags & URB_MAP_LOCAL)
+		if ((hcd->driver->flags & HCD_NO_COHERENT_MEM) &&
+		    (urb->transfer_flags & URB_NO_TRANSFER_DMA_MAP))
+				urb->transfer_dma = ~(dma_addr_t)0;
+	} else if (urb->transfer_flags & URB_MAP_LOCAL)
 		hcd_free_coherent(urb->dev->bus,
 				&urb->transfer_dma,
 				&urb->transfer_buffer,
@@ -1381,28 +1410,6 @@ static int map_urb_for_dma(struct usb_hcd *hcd, struct urb *urb,
 		return hcd->driver->map_urb_for_dma(hcd, urb, mem_flags);
 	else
 		return usb_hcd_map_urb_for_dma(hcd, urb, mem_flags);
-}
-
-static int urb_needs_transfer_map(struct usb_hcd *hcd, struct urb *urb)
-{
-	/* don't need to map anything if there's nothing to map */
-	if (urb->transfer_buffer_length == 0)
-		return 0;
-
-	/*
-	 * If the caller sets URB_NO_TRANSFER_DMA_MAP and urb->transfer_dma
-	 * contains a valid DMA handle then it is already mapped, except
-	 * if the controller can't use coherent memory (HCD_NO_COHERENT_MEM).
-	 *
-	 * urb->transfer_dma is set to ~0 when allocating USB buffers for
-	 * PIO-based or HCD_NO_COHERENT_MEM-based controllers.
-	 */
-	if ((urb->transfer_flags & URB_NO_TRANSFER_DMA_MAP) &&
-	    urb->transfer_dma != ~(dma_addr_t)0 &&
-	    !(hcd->driver->flags & HCD_NO_COHERENT_MEM))
-		return 0;
-
-	return 1;
 }
 
 int usb_hcd_map_urb_for_dma(struct usb_hcd *hcd, struct urb *urb,
@@ -1449,7 +1456,8 @@ int usb_hcd_map_urb_for_dma(struct usb_hcd *hcd, struct urb *urb,
 	}
 
 	dir = usb_urb_dir_in(urb) ? DMA_FROM_DEVICE : DMA_TO_DEVICE;
-	if (urb_needs_transfer_map(hcd, urb)) {
+	if (urb->transfer_buffer_length != 0 &&
+		urb_needs_transfer_dma_map(hcd, urb)) {
 		if (hcd->localmem_pool) {
 			ret = hcd_alloc_coherent(
 					urb->dev->bus, mem_flags,
