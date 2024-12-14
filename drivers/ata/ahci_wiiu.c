@@ -14,7 +14,6 @@
 
 #include <linux/kernel.h>
 #include <linux/module.h>
-#include <linux/printk.h>
 #include <linux/pm.h>
 #include <linux/device.h>
 #include <linux/of_device.h>
@@ -61,7 +60,7 @@ static irqreturn_t wiiu_ahci_irq_intr(int irq, void *dev_instance)
 	u32 irq_stat, irq_masked;
 	u32 vnd_irq_stat, vnd_irq_mask, vnd_irq_masked;
 
-	VPRINTK("ENTER\n");
+	vprintk("ENTER\n");
 
 	hpriv = host->private_data;
 	mmio = hpriv->mmio;
@@ -134,7 +133,7 @@ static int ahci_probe(struct platform_device *pdev)
 	dev_err(dev, "hello wiiu ok\n");
 
 	return 0;
-disable_resources:
+disable_resources:ata_platform_remove_one
 	ahci_platform_disable_resources(hpriv);
 	return rc;
 }
