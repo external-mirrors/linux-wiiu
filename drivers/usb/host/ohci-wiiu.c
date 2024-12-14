@@ -45,8 +45,6 @@ void wiiu_ohci_control_quirk(struct ohci_hcd *ohci) {
     struct td *td; /* dummy TD */
     __hc32 head;
     __hc32 current;
-    unsigned long ctx;
-    int result;
     unsigned long flags;
 
     /*
