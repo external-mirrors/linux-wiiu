@@ -269,6 +269,7 @@ config AHCI_TEGRA
 config AHCI_WIIU
 	tristate "Nintendo Wii U AHCI SATA support"
 	depends on WIIU
+	select SATA_AHCI_PLATFORM
 	help
 	  This option enables support for the SATA controller found in the Nintendo
 	  Wii U.
