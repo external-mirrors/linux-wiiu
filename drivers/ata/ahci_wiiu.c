@@ -60,7 +60,7 @@ static irqreturn_t wiiu_ahci_irq_intr(int irq, void *dev_instance)
 	u32 irq_stat, irq_masked;
 	u32 vnd_irq_stat, vnd_irq_mask, vnd_irq_masked;
 
-	printk("ENTER\n");
+	//printk("ENTER\n");
 
 	hpriv = host->private_data;
 	mmio = hpriv->mmio;
@@ -101,7 +101,7 @@ static irqreturn_t wiiu_ahci_irq_intr(int irq, void *dev_instance)
 
 	spin_unlock(&host->lock);
 
-	printk("EXIT\n");
+	//printk("EXIT\n");
 
 	return IRQ_RETVAL(rc);
 }
