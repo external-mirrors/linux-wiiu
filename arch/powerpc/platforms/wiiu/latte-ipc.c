@@ -79,7 +79,7 @@ void latteipc_format_response(char* buf, size_t len, u32 response) {
 			error = true;
 			break;
 		case LT_IPC_RES_ERR_STARBUCK:
-			strscpy(buf, "Espresso: ", len);
+			strscpy(buf, "Starbuck: ", len);
 			error = true;
 			break;
 		case LT_IPC_RES_NONE:
