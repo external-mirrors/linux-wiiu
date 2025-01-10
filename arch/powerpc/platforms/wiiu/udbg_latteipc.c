@@ -102,7 +102,6 @@ static void latteipc_udbg_putc(char c)
 		*bufferPtr = 0;
 		latteipc_udbg_flush_unsafe();
 		bufferPtr = buffer;
-		memset(buffer, 0, bufferLength);
 	}
 }
 
