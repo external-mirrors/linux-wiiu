@@ -12,6 +12,8 @@
 #include <linux/kernel.h>
 #include <linux/of_platform.h>
 #include <linux/atomic.h>
+#include <linux/crc32.h>
+#include <linux/types.h>
 
 #include <asm/machdep.h>
 #include <asm/udbg.h>
@@ -36,13 +38,15 @@ static void __noreturn wiiu_halt(void)
 
 void __noreturn wiiu_power_off(void)
 {
-	latteipc_starbuck_msg(WIIU_LOADER_CMD_POWEROFF);
+	volatile latte_ipc_msg_t msg = {LT_IPC_CMD_POWEROFF};
+	latteipc_starbuck_msg(&msg);
 	wiiu_halt();
 }
 
 void __noreturn wiiu_restart(char *cmd)
 {
-	latteipc_starbuck_msg(WIIU_LOADER_CMD_REBOOT);
+	volatile latte_ipc_msg_t msg = {LT_IPC_CMD_REBOOT};
+	latteipc_starbuck_msg(&msg);
 	wiiu_halt();
 }
 

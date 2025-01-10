@@ -12,9 +12,16 @@
 #include <linux/of.h>
 #include <linux/of_address.h>
 #include <linux/of_irq.h>
+#include <linux/types.h>
+#include <linux/random.h>
+#include <linux/crc32.h>
+#include <linux/string.h>
+#include <asm/cacheflush.h>
 #include <asm/prom.h>
 #include <asm/fixmap.h>
 #include <asm/udbg.h>
+
+#include "latte-ipc.h"
 
 typedef struct __attribute__((packed)) {
 	__be32 ppcmsg;		/* Any-purpose u32 mailbox (""ppc side"") */
@@ -26,6 +33,7 @@ typedef struct __attribute__((packed)) {
 #define LT_MMIO_BASE ((phys_addr_t)0x0d800000)
 #define LT_IPC_PPCMSG 0x00
 #define LT_IPC_PPCCTRL 0x04
+#define LT_IPC_IOPMSG 0x08
 
 #define LT_IPC_PPCCTRL_X1  0x01
 #define LT_IPC_PPCCTRL_Y1  0x04
@@ -36,18 +44,197 @@ typedef struct __attribute__((packed)) {
 static void __iomem *latteipc_io_wood_base;
 static DEFINE_PER_CPU(lt_ipc_t *, latteipc_io_latte);
 
+static bool dmaEnabled = false;
+static bool dmaAttempted = false;
+// Currently there are no optional features implemented,
+// but this may change in the future.
+// static u32 dmaVersionMask = 0;
+
+/*
+ * Converts a Latte IPC response to human readable text.
+*/
+
+void latteipc_format_response(char* buf, size_t len, u32 response) {
+	bool error = false;
+
+	if (!buf) {
+		return;
+	}
+
+	if (len == 0) {
+		return;
+	}
+
+	if (response == 0) {
+		strscpy(buf, "Null Response!", len);
+		return;
+	}
+
+	switch (response & 0xFF000000) {
+		case LT_IPC_RES_OK:
+			strscpy(buf, "Ok", len);
+			break;
+		case LT_IPC_RES_ERR_ESPRESSO:
+			strscpy(buf, "Espresso: ", len);
+			error = true;
+			break;
+		case LT_IPC_RES_ERR_STARBUCK:
+			strscpy(buf, "Espresso: ", len);
+			error = true;
+			break;
+		case LT_IPC_RES_NONE:
+		default:
+			strscpy(buf, "No or Invalid Response!", len);
+			return;
+	}
+	if (response & 0x00FFFFFF) {
+		if (!error) {
+			strlcat(buf, ", but! ", len);
+		}
+		switch (response & 0x00FFFFFF) {
+			case LT_IPC_INVALID_MSG_POINTER:
+				strlcat(buf, "An invalid message pointer was provided", len);
+				break;
+			case LT_IPC_INVALID_BUFFER:
+				strlcat(buf, "An invalid pointer was provided for the buffer field", len);
+				break;
+			case LT_IPC_INVALID_CHALLENGE_RESPONSE:
+				strlcat(buf, "An invalid challenge response was provided during the DMA handshake", len);
+				break;
+			case LT_IPC_NOT_A_CHALLENGE:
+				strlcat(buf, "The command following a DMA enable request was not a DMA challenge", len);
+				break;
+			case LT_IPC_DMA_NOT_ENABLED:
+				strlcat(buf, "A command requiring DMA was sent without DMA being enabled", len);
+				break;
+			case LT_IPC_BAD_CHECKSUM:
+				strlcat(buf, "The message's checksum was invalid", len);
+				break;
+			case LT_IPC_NO_COMMAND:
+				strlcat(buf, "No command was actually sent; command field was null", len);
+				break;
+			case LT_IPC_INVALID_COMMAND:
+				strlcat(buf, "The command sent was invalid", len);
+				break;
+			case LT_IPC_DEPRECATED:
+				strlcat(buf, "The command sent is deprecated and should not be used", len);
+				break;
+			default:
+				strlcat(buf, "An unknown or invalid error code was provided", len);
+				break;
+		}
+		strlcat(buf, ".", len);
+	}
+}
+
 /*
  * Sends a message to the Starbuck. This uses the legacy/Wood IPC, since we're keeping the per-core IPCs for ourselves.
+ * Returns the response from Starbuck (if any).
  */
-void latteipc_starbuck_msg(u32 msg) {
+u32 latteipc_starbuck_msg(volatile latte_ipc_msg_t* msg) {
+	// Make sure a message to send was actually provided.
+	if (!msg) {
+		return LT_IPC_RES_ERR_ESPRESSO | LT_IPC_INVALID_MSG_POINTER;
+	}
+
 	void __iomem *ppcmsg_reg = latteipc_io_wood_base + LT_IPC_PPCMSG;
 	void __iomem *ppcctrl_reg = latteipc_io_wood_base + LT_IPC_PPCCTRL;
+	void __iomem *iopmsg_reg = latteipc_io_wood_base + LT_IPC_IOPMSG;
 
-	out_be32(ppcmsg_reg, msg);
+	if (dmaEnabled) {
+		// If the message being sent is a DMA mode only one, flush its buffer to RAM
+		if ((msg->command & 0xFF000000) == 0xFF000000) {
+			// Make sure that the buffer is actually initialized.
+			if (!msg->buffer) {
+				return LT_IPC_RES_ERR_ESPRESSO | LT_IPC_INVALID_BUFFER;
+			}
+			flush_dcache_range((unsigned long)msg->buffer, ((unsigned long)msg->buffer) + msg->len);
+			msg->buffer = (void*)virt_to_phys(msg->buffer);
+		}
+		msg->checksum = crc32_le(~0, (char*)msg, sizeof(latte_ipc_msg_t) - 4);
+		flush_dcache_range((unsigned long) msg, (unsigned long) msg + sizeof(latte_ipc_msg_t));
+		// Send the message via DMA. (Tell Starbuck where to look.)
+		out_be32(ppcmsg_reg, virt_to_phys(msg));
+	} else {
+		// DMA only messages (ones that use the buffer field) can only be sent in DMA mode.
+		if ((msg->command & 0xFF000000) == 0xFF000000) {
+			return LT_IPC_RES_ERR_ESPRESSO | LT_IPC_DMA_NOT_ENABLED;
+		}
+		// Send a message via the old slow mode.
+		// (The command field of the message is identical to the old msg argument.)
+		out_be32(ppcmsg_reg, msg->command);
+	}
+
 	out_be32(ppcctrl_reg, LT_IPC_PPCCTRL_X1);
+	flush_dcache_range((unsigned long) ppcmsg_reg, ((unsigned long) ppcmsg_reg) + 8);
 
-	while (in_be32(ppcctrl_reg) & LT_IPC_PPCCTRL_X1)
-		barrier();
+	do {
+		invalidate_dcache_range((unsigned long)iopmsg_reg, ((unsigned long)iopmsg_reg) + 8);
+	} while (in_be32(ppcctrl_reg) & LT_IPC_PPCCTRL_X1);
+
+	// Return the response from Starbuck (if any).
+	return in_be32(iopmsg_reg);
+}
+
+/*
+ * Perform the fast mode enable handshake.
+*/
+
+void latteipc_dma_enable(void) {
+	/*
+	 * Handshake protocol:
+	 * PPC sends a slow message requesting to enable fast mode with 3 random bytes attached.
+	 * Starbuck sends an "RES_OK" response along with 3 new random bytes.
+	 * PPC sends a fast message of type "CHALLENGE"
+	 * with the buffer field pointing to a buffer containing its random bytes,
+	 * XORed with Starbuck's.
+	 * Once Starbuck sees this, it sends a "RES_OK" response
+	 * with the contents of the buffer attached.
+	 * At this point, both sides agree to use fast mode.
+	 * If the next command after "CMD_ENABLE_DMA" is not "CMD_DMA_CHALLENGE",
+	 * the handshake will fail.
+	*/
+
+	if (!dmaAttempted) {
+		dmaAttempted = true;
+		volatile char rand[3];
+		u32 response;
+		get_random_bytes((char*)rand, sizeof(rand));
+
+		// Attempt to enable fast mode.
+		volatile latte_ipc_msg_t msg = {LT_IPC_CMD_ENABLE_DMA | (rand[0] << 16) | (rand[1] << 8) | (rand[2])};
+		response = latteipc_starbuck_msg(&msg);
+
+		// If the response is not RES_OK, return.
+		if ((response & 0xFF000000) != LT_IPC_RES_OK) {
+			char buf[256];
+			latteipc_format_response(buf, sizeof(buf), response);
+			printk("%s: Fast mode handshake failed!\n", __func__);
+			printk("%s: \"%s\"\n", __func__, buf);
+			return;
+		}
+
+		// Send the challenge
+		dmaEnabled = true;
+		rand[0] ^= (response & 0x00FF0000) >> 16;
+		rand[1] ^= (response & 0x0000FF00) >> 8;
+		rand[2] ^= (response & 0x000000FF);
+		msg.command = LT_IPC_CMD_DMA_CHALLENGE;
+		msg.buffer = (void*)rand;
+		msg.len = 3;
+		response = latteipc_starbuck_msg(&msg);
+
+		// If Starbuck responds correctly, enable DMA.
+		if (response == (LT_IPC_RES_OK | (rand[0] << 16) | (rand[1] << 8) | (rand[2]))) {
+			printk("%s: Fast mode handshake succeeded!\n", __func__);
+		} else {
+			dmaEnabled = false;
+			char buf[256];
+			latteipc_format_response(buf, sizeof(buf), response);
+			printk("%s: Fast mode handshake failed!\n", __func__);
+			printk("%s: \"%s\"\n", __func__, buf);
+		}
+	}
 }
 
 /*
@@ -92,6 +279,8 @@ static void __init latteipc_setup_ipc_dev(struct device_node *np)
 		pr_info("latte ipc for cpu %u at %08X (%08x)\n", cpu, (unsigned)*ipc, latte_paddr + (sizeof(lt_ipc_t) * cpu));
 	}
 
+	latteipc_dma_enable();
+
 out:
 	return;
 }
@@ -117,6 +306,13 @@ void __init latteipc_init(void)
 	of_node_put(np);
 out:
 	return;
+}
+
+/*
+ * Check whether the latte IPC is operating in the new fast mode or the old mode.
+*/
+bool latteipc_get_dma(void) {
+	return dmaEnabled;
 }
 
 #ifdef CONFIG_PPC_EARLY_DEBUG_LATTEIPC
@@ -145,6 +341,8 @@ void __init latteipc_init_early(void)
 	 */
 	setbat(1, (unsigned long)latteipc_io_wood_base, LT_MMIO_BASE, 128 * 1024,
 	       PAGE_KERNEL_NCG);
+
+	latteipc_dma_enable();
 }
 
 #endif /* CONFIG_PPC_EARLY_DEBUG_LATTEIPC */
