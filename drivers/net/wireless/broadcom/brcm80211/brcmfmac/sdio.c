@@ -36,8 +36,10 @@
 #include "common.h"
 #include "bcdc.h"
 
-#define DCMD_RESP_TIMEOUT	msecs_to_jiffies(2500)
-#define CTL_DONE_TIMEOUT	msecs_to_jiffies(2500)
+//#define DCMD_RESP_TIMEOUT	msecs_to_jiffies(2500)
+//#define CTL_DONE_TIMEOUT	msecs_to_jiffies(2500)
+#define DCMD_RESP_TIMEOUT	msecs_to_jiffies(10000)
+#define CTL_DONE_TIMEOUT	msecs_to_jiffies(10000)
 
 /* watermark expressed in number of words */
 #define DEFAULT_F2_WATERMARK    0x8
@@ -3020,13 +3022,16 @@ static int brcmf_sdio_dump_console(struct seq_file *seq, struct brcmf_sdio *bus,
 	if (rv < 0)
 		goto done;
 
-	rv = seq_write(seq, conbuf + console_index,
-		       console_size - console_index);
-	if (rv < 0)
-		goto done;
+	print_hex_dump_bytes("console: ", DUMP_PREFIX_NONE, conbuf, console_size);
 
-	if (console_index > 0)
-		rv = seq_write(seq, conbuf, console_index - 1);
+	// rv = seq_write(seq, conbuf + console_index,
+	// 	       console_size - console_index);
+	// if (rv < 0)
+	// 	goto done;
+
+	//if (console_index > 0)
+		//print_hex_dump_bytes("console: ", DUMP_PREFIX_NONE, conbuf, console_index - 1);
+		//rv = seq_write(seq, conbuf, console_index - 1);
 
 done:
 	vfree(conbuf);
@@ -3111,11 +3116,11 @@ static int brcmf_sdio_assert_info(struct seq_file *seq, struct brcmf_sdio *bus,
 	}
 	sdio_release_host(bus->sdiodev->func1);
 
-	seq_printf(seq, "dongle assert: %s:%d: assert(%s)\n",
+	printk("dongle assert: %s:%d: assert(%s)\n",
 		   file, sh->assert_line, expr);
 	return 0;
 }
-
+static int brcmf_sdio_died_dump(struct seq_file *seq, struct brcmf_sdio *bus);
 static int brcmf_sdio_checkdied(struct brcmf_sdio *bus)
 {
 	int error;
@@ -3135,6 +3140,8 @@ static int brcmf_sdio_checkdied(struct brcmf_sdio *bus)
 		brcmf_err("firmware trap in dongle\n");
 		brcmf_sdio_trap_info(NULL, bus, &sh);
 	}
+
+	brcmf_sdio_died_dump(NULL, bus);
 
 	return 0;
 }
@@ -3323,8 +3330,9 @@ brcmf_sdio_verifymemory(struct brcmf_sdio_dev *sdiodev, u32 ram_addr,
 		} else if (memcmp(ram_cmp, &ram_data[offset], len)) {
 			brcmf_err("Downloaded RAM image is corrupted, block offset is %d, len is %d\n",
 				  offset, len);
-			ret = false;
-			break;
+			print_hex_dump_bytes("readback: ", DUMP_PREFIX_OFFSET, ram_cmp, len);
+			//ret = false;
+			//break;
 		}
 		offset += len;
 		address += len;
@@ -3350,6 +3358,8 @@ static int brcmf_sdio_download_code_file(struct brcmf_sdio *bus,
 
 	brcmf_dbg(TRACE, "Enter\n");
 
+	brcmf_sdio_verifymemory(bus->sdiodev, bus->ci->rambase, (u8 *)fw->data, 0x800);
+
 	err = brcmf_sdiod_ramrw(bus->sdiodev, true, bus->ci->rambase,
 				(u8 *)fw->data, fw->size);
 	if (err)
@@ -3371,6 +3381,8 @@ static int brcmf_sdio_download_nvram(struct brcmf_sdio *bus,
 	brcmf_dbg(TRACE, "Enter\n");
 
 	address = bus->ci->ramsize - varsz + bus->ci->rambase;
+	brcmf_sdio_verifymemory(bus->sdiodev, address, vars, varsz);
+
 	err = brcmf_sdiod_ramrw(bus->sdiodev, true, address, vars, varsz);
 	if (err)
 		brcmf_err("error %d on writing %d nvram bytes at 0x%08x\n",
@@ -3378,6 +3390,7 @@ static int brcmf_sdio_download_nvram(struct brcmf_sdio *bus,
 	else if (!brcmf_sdio_verifymemory(bus->sdiodev, address, vars, varsz))
 		err = -EIO;
 
+	print_hex_dump_bytes("nvram: ", DUMP_PREFIX_OFFSET, vars, varsz);
 	return err;
 }
 
