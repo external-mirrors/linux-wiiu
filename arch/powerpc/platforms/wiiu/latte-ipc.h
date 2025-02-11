@@ -12,16 +12,18 @@ typedef enum LatteIPCCmds {
     LT_IPC_CMD_POWEROFF = 0xCAFE0001,
     LT_IPC_CMD_REBOOT = 0xCAFE0002,
     LT_IPC_CMD_DMA_VER = 0xCAFE0004,
-    // All fast mode only messages will start with "FF"
+    // All DMA only messages will start with "FF"
     LT_IPC_CMD_DMA_CHALLENGE = 0xFF000001,
     LT_IPC_CMD_PRINT_LONG = 0xFF000002
 } latte_ipc_cmd_t;
 
 typedef struct LatteIPCMessage {
     u32 command;
-    // Everything below here is only used for fast IPC mode.
+    // Everything below here is only used for DMA IPC mode.
     void* buffer;
     u32 len;
+    // Space for generic data that can be used by future IPC commands.
+    u32 priv[16];
     // Calculated using crc32le
     u32 checksum;
 } latte_ipc_msg_t;

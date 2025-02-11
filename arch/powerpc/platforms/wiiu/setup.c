@@ -86,7 +86,7 @@ static void wiiu_do_exi_bootstub(unsigned long entry)
 {
 	void __iomem *exi_iob;
 
-	exi_iob = ioremap(0x08100100, 16);
+	exi_iob = ioremap(0x08100100, 32);
 	if (!exi_iob)
 	{
 		pr_err("%s: couldn't map secondary boot stub!\n", __func__);

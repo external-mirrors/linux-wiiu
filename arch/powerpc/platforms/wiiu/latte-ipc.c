@@ -309,7 +309,7 @@ out:
 }
 
 /*
- * Check whether the latte IPC is operating in the new fast mode or the old mode.
+ * Check whether the latte IPC is operating in the new DMA mode or the old PIO mode.
 */
 bool latteipc_get_dma(void) {
 	return dmaEnabled;
