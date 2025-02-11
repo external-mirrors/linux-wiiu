@@ -18,6 +18,7 @@
 #include <asm/machdep.h>
 #include <asm/udbg.h>
 #include <asm/interrupt.h>
+#include <asm/cacheflush.h>
 
 #include "espresso-pic.h"
 #include "latte-pic.h"
@@ -107,6 +108,10 @@ static void wiiu_do_exi_bootstub(unsigned long entry)
 	iowrite32be(0x7c7b03a6, exi_iob + 4 * 4);
 	// rfi
 	iowrite32be(0x4c000064, exi_iob + 4 * 5);
+
+	flush_dcache_range((unsigned long)exi_iob, (unsigned long)exi_iob + 32);
+
+	iounmap(exi_iob);	
 
 	printk("%s: Secondary bootstub setup OK!\n", __func__);
 }
