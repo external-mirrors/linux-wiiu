@@ -21,10 +21,10 @@
 		device_type = "memory";
 		reg = <0x00000000 0x02000000>;	/* MEM1 - 32MiB */
 	};
-	memory@8000000 {
-		device_type = "memory";
-		reg = <0x08000000 0x00300000>;	/* MEM0 - 3MiB  */
-	};
+	//memory@8000000 {
+	//	device_type = "memory";
+	//	reg = <0x08000000 0x00300000>;	/* MEM0 - 3MiB  */
+	//};
 	memory@10000000 {
 		device_type = "memory";
 		reg = <0x10000000 0x80000000>;	/* MEM2 - 2GiB  */
@@ -46,11 +46,6 @@
 		/* linux-loader's framebuffer - make sure we don't use it as system memory! */
 		bootloader: framebuffer@14000000 {
 			reg = <0x17500000 0x580000>;
-		};
-
-		/* The high boot vector, which is used to boot cores 1 and 2, is mapped here. */
-		bootvector: bootvector@8100100 {
-			reg = <0x08100100 0x20>;
 		};
 	};
 
