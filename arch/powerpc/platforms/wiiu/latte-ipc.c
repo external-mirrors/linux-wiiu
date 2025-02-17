@@ -47,7 +47,9 @@ static DEFINE_PER_CPU(lt_ipc_t *, latteipc_io_latte);
 
 static bool dmaEnabled = false;
 static bool dmaAttempted = false;
+#ifdef CONFIG_SMP
 static struct mutex ipc_lock;
+#endif
 // Currently there are no optional features implemented,
 // but this may change in the future.
 // static u32 dmaVersionMask = 0;
@@ -146,7 +148,9 @@ u32 latteipc_starbuck_msg(volatile latte_ipc_msg_t* msg) {
 	void __iomem *ppcctrl_reg = latteipc_io_wood_base + LT_IPC_PPCCTRL;
 	void __iomem *iopmsg_reg = latteipc_io_wood_base + LT_IPC_IOPMSG;
 
+#ifdef CONFIG_SMP
 	mutex_lock(&ipi_lock);
+#endif
 
 	if (dmaEnabled) {
 		// If the message being sent is a DMA mode only one, flush its buffer to RAM
@@ -179,7 +183,9 @@ u32 latteipc_starbuck_msg(volatile latte_ipc_msg_t* msg) {
 		invalidate_dcache_range((unsigned long)iopmsg_reg, ((unsigned long)iopmsg_reg) + 8);
 	} while (in_be32(ppcctrl_reg) & LT_IPC_PPCCTRL_X1);
 
+#ifdef CONFIG_SMP
 	mutex_unlock(&ipc_lock);
+#endif
 
 	// Return the response from Starbuck (if any).
 	return in_be32(iopmsg_reg);
