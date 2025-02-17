@@ -47,7 +47,8 @@ typedef enum ErrorCodes {
     LT_IPC_UNUSED_2,
     LT_IPC_NO_COMMAND,
     LT_IPC_INVALID_COMMAND,
-    LT_IPC_DEPRECATED
+    LT_IPC_DEPRECATED,
+    LT_IPC_SEND_ERROR
 } latte_ipc_err_code_t;
 
 void latteipc_init(void);

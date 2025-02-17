@@ -7,6 +7,7 @@
 
 #include <mm/mmu_decl.h>
 
+#include <linux/mutex.h>
 #include <linux/io.h>
 #include <linux/interrupt.h>
 #include <linux/of.h>
@@ -46,6 +47,7 @@ static DEFINE_PER_CPU(lt_ipc_t *, latteipc_io_latte);
 
 static bool dmaEnabled = false;
 static bool dmaAttempted = false;
+static struct mutex ipc_lock;
 // Currently there are no optional features implemented,
 // but this may change in the future.
 // static u32 dmaVersionMask = 0;
@@ -119,6 +121,9 @@ void latteipc_format_response(char* buf, size_t len, u32 response) {
 			case LT_IPC_DEPRECATED:
 				strlcat(buf, "The command sent is deprecated and should not be used", len);
 				break;
+			case LT_IPC_SEND_ERROR:
+				strlcat(buf, "An error occured while sending the command", len);
+				break;
 			default:
 				strlcat(buf, "An unknown or invalid error code was provided", len);
 				break;
@@ -140,6 +145,8 @@ u32 latteipc_starbuck_msg(volatile latte_ipc_msg_t* msg) {
 	void __iomem *ppcmsg_reg = latteipc_io_wood_base + LT_IPC_PPCMSG;
 	void __iomem *ppcctrl_reg = latteipc_io_wood_base + LT_IPC_PPCCTRL;
 	void __iomem *iopmsg_reg = latteipc_io_wood_base + LT_IPC_IOPMSG;
+
+	mutex_lock(&ipi_lock);
 
 	if (dmaEnabled) {
 		// If the message being sent is a DMA mode only one, flush its buffer to RAM
@@ -171,6 +178,8 @@ u32 latteipc_starbuck_msg(volatile latte_ipc_msg_t* msg) {
 	do {
 		invalidate_dcache_range((unsigned long)iopmsg_reg, ((unsigned long)iopmsg_reg) + 8);
 	} while (in_be32(ppcctrl_reg) & LT_IPC_PPCCTRL_X1);
+
+	mutex_unlock(&ipc_lock);
 
 	// Return the response from Starbuck (if any).
 	return in_be32(iopmsg_reg);
