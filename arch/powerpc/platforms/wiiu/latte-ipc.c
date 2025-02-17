@@ -149,7 +149,7 @@ u32 latteipc_starbuck_msg(volatile latte_ipc_msg_t* msg) {
 	void __iomem *iopmsg_reg = latteipc_io_wood_base + LT_IPC_IOPMSG;
 
 #ifdef CONFIG_SMP
-	mutex_lock(&ipi_lock);
+	mutex_lock(&ipc_lock);
 #endif
 
 	if (dmaEnabled) {
