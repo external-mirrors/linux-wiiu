@@ -13,6 +13,7 @@
 #include <drm/drm_drv.h>
 #include <drm/drm_fbdev_generic.h>
 #include <drm/drm_fb_dma_helper.h>
+#include <drm/drm_framebuffer.h>
 #include <drm/drm_format_helper.h>
 #include <drm/drm_gem_atomic_helper.h>
 #include <drm/drm_gem_framebuffer_helper.h>
@@ -22,6 +23,8 @@
 #include <drm/drm_plane_helper.h>
 #include <drm/drm_probe_helper.h>
 #include <drm/drm_simple_kms_helper.h>
+
+#include "r600fb_reg.h"
 
 #define DRIVER_NAME "r600fb"
 #define DRIVER_DESC "DRM framebuffer driver for R600 cards"
@@ -53,6 +56,43 @@ static struct r600fb_device *r600fb_device_of_dev(struct drm_device *dev)
 }
 
 /*
+ * Driver-y bits
+ */
+static const uint32_t r600fb_formats[] = {
+	DRM_FORMAT_XRGB8888,
+	DRM_FORMAT_BGRX8888
+};
+static void r600fb_format_set(struct r600fb_device *rdev, const struct drm_format_info *format)
+{
+	u32 swap;
+	u32 control;
+	switch (format->format) {
+		/* "true" LE XRGB8888, not the fake "we asked for XR24 but meant BX24" stuff */
+		case DRM_FORMAT_XRGB8888:
+			control = DGRPH_DEPTH_32BPP | DGRPH_FORMAT_32BPP_ARGB8888 | DGRPH_ARRAY_LINEAR_ALIGNED;
+			swap = DGRPH_CROSSBAR_RGBA(R, G, B, A);
+			break;
+		case DRM_FORMAT_BGRX8888:
+			control = DGRPH_DEPTH_32BPP | DGRPH_FORMAT_32BPP_ARGB8888 | DGRPH_ARRAY_LINEAR_ALIGNED;
+			swap = DGRPH_ENDIAN_SWAP_32 | DGRPH_CROSSBAR_RGBA(R, G, B, A);
+			break;
+		default:
+			return;
+	}
+
+	drm_dbg(&rdev->dev, "changing to %c%c%c%c - cntl %08x swap %08x",
+		format->format >>  0 & 0xFF,
+		format->format >>  8 & 0xFF,
+		format->format >> 16 & 0xFF,
+		format->format >> 24 & 0xFF,
+
+		control, swap);
+	writereg(D1 + DGRPH_SWAP_CNTL, swap);
+	writereg(D1 + DGRPH_CONTROL, control);
+	rdev->format = format;
+}
+
+/*
  * Modesetting
  */
 
@@ -75,14 +115,15 @@ r600fb_primary_plane_helper_atomic_update(struct drm_plane *plane,
 	struct drm_plane_state *plane_state = drm_atomic_get_new_plane_state(state, plane);
 	struct drm_plane_state *old_plane_state = drm_atomic_get_old_plane_state(state, plane);
 
-	if (!plane->state->fb)
+	if (!plane_state->fb)
 		return;
 
 	drm_fb_dma_sync_non_coherent(&rdev->dev, old_plane_state, plane_state);
 
-	//gem = drm_fb_dma_get_gem_obj(plane->state->fb, 0);
-	iowrite32be(drm_fb_dma_get_gem_addr(plane_state->fb, plane_state, 0), rdev->regs + 0x6110);
-	iowrite32be(2, rdev->regs + 0x610c); // D1GRPH_ENDIAN_SWAP
+	if (plane_state->fb->format != rdev->format)
+		r600fb_format_set(rdev, plane_state->fb->format);
+
+	writereg(D1 + DGRPH_PRIMARY_SURFACE_ADDRESS, drm_fb_dma_get_gem_addr(plane_state->fb, plane_state, 0));
 }
 
 static void
@@ -166,7 +207,6 @@ static struct r600fb_device *r600fb_device_create(struct drm_driver *drv,
 	struct drm_connector *connector;
 	int ret;
 
-	static const uint32_t formats[] = { DRM_FORMAT_XRGB8888 };
 	static const struct drm_display_mode mode = { DRM_MODE_INIT(
 		60, 1280, 720, DRM_MODE_RES_MM(1280, 96ul),
 		DRM_MODE_RES_MM(720, 96ul)) };
@@ -196,15 +236,18 @@ static struct r600fb_device *r600fb_device_create(struct drm_driver *drv,
 	dev->mode_config.max_height = 4096;
 	dev->mode_config.preferred_depth = 32;
 	dev->mode_config.funcs = &r600fb_mode_config_funcs;
+	// This is a hard requirement or else drmModeAddFB2 returns EOPNOTSUPP. It's supposed to
+	// cause userspace to fall back on drmModeAddFB but most new-style software doesn't
+	// include the fallback code.
+	dev->mode_config.quirk_addfb_prefer_host_byte_order = true;
 
 	sdev->mode = mode;
 
 	// primary plane
-	//nformats = drm_fb_build_fourcc_list(dev, )
 	primary_plane = &sdev->primary_plane;
 	ret = drm_universal_plane_init(dev, primary_plane, 0,
-				       &r600fb_primary_plane_funcs, formats,
-				       ARRAY_SIZE(formats), NULL,
+				       &r600fb_primary_plane_funcs, r600fb_formats,
+				       ARRAY_SIZE(r600fb_formats), NULL,
 				       DRM_PLANE_TYPE_PRIMARY, "tv");
 	if (ret)
 		return ERR_PTR(ret);
