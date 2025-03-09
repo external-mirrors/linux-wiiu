@@ -5,14 +5,15 @@ linux-build:
     GIT_DEPTH: 2
   script:
     - make wiiu_defconfig $LINUXMK
-    - make $LINUXMK -j`nproc`
+    - make $LINUXMK KCFLAGS="-mcpu=750" -j`nproc`
     - mkdir -p modules_out && INSTALL_MOD_PATH=$(pwd)/modules_out make $LINUXMK -j`nproc` modules_install
-    - tar cvzpf modules.tar.gz modules_out/*
+    - tar cvzpf modules.tar.gz -C modules_out .
     - cp arch/powerpc/boot/dtbImage.wiiu dtbImage.wiiu
   artifacts:
     paths:
       - dtbImage.wiiu
       - vmlinux
+      - vmlinux.strip.gz
       - modules.tar.gz
     name: "${CI_JOB_NAME}-${CI_COMMIT_REF_SLUG}"
     expire_in: 6 weeks
