@@ -103,7 +103,9 @@ done_free:
  */
 int radeon_driver_load_kms(struct drm_device *dev, unsigned long flags)
 {
+#ifdef CONFIG_PCI
 	struct pci_dev *pdev = to_pci_dev(dev->dev);
+#endif
 	struct radeon_device *rdev;
 	int r, acpi_status;
 
@@ -117,6 +119,7 @@ int radeon_driver_load_kms(struct drm_device *dev, unsigned long flags)
 	rdev->hose = pdev->sysdata;
 #endif
 
+#ifdef CONFIG_PCI
 	if (pci_find_capability(pdev, PCI_CAP_ID_AGP))
 		rdev->agp = radeon_agp_head_init(dev);
 	if (rdev->agp) {
@@ -140,6 +143,7 @@ int radeon_driver_load_kms(struct drm_device *dev, unsigned long flags)
 	    ((flags & RADEON_IS_IGP) == 0) &&
 	    !pci_is_thunderbolt_attached(pdev))
 		flags |= RADEON_IS_PX;
+#endif
 
 	/* radeon_device_init should report only fatal error
 	 * like memory allocation failure or iomapping failure,
@@ -147,7 +151,7 @@ int radeon_driver_load_kms(struct drm_device *dev, unsigned long flags)
 	 * properly initialize the GPU MC controller and permit
 	 * VRAM allocation
 	 */
-	r = radeon_device_init(rdev, dev, pdev, flags);
+	r = radeon_device_init(rdev, dev, flags);
 	if (r) {
 		dev_err(dev->dev, "Fatal error during GPU init\n");
 		goto out;

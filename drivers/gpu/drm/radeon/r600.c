@@ -1465,8 +1465,11 @@ static int r600_mc_init(struct radeon_device *rdev)
 	}
 	rdev->mc.vram_width = numchan * chansize;
 	/* Could aper size report 0 ? */
+	// XXX HACK
+#ifdef CONFIG_PCI
 	rdev->mc.aper_base = pci_resource_start(rdev->pdev, 0);
 	rdev->mc.aper_size = pci_resource_len(rdev->pdev, 0);
+#endif
 	/* Setup GPU memory space */
 	rdev->mc.mc_vram_size = RREG32(CONFIG_MEMSIZE);
 	rdev->mc.real_vram_size = RREG32(CONFIG_MEMSIZE);
@@ -1846,7 +1849,9 @@ static void r600_gpu_pci_config_reset(struct radeon_device *rdev)
 	if (rdev->family >= CHIP_RV770)
 		rv770_set_clk_bypass_mode(rdev);
 	/* disable BM */
+#ifdef CONFIG_PCI
 	pci_clear_master(rdev->pdev);
+#endif
 	/* disable mem access */
 	rv515_mc_stop(rdev, &save);
 	if (r600_mc_wait_for_idle(rdev)) {
@@ -3737,8 +3742,10 @@ int r600_irq_init(struct radeon_device *rdev)
 	else
 		r600_disable_interrupt_state(rdev);
 
+#ifdef CONFIG_PCI
 	/* at this point everything should be setup correctly to enable master */
 	pci_set_master(rdev->pdev);
+#endif
 
 	/* enable irqs */
 	r600_enable_interrupts(rdev);
@@ -4504,10 +4511,12 @@ static void r600_pcie_gen2_enable(struct radeon_device *rdev)
 	if (rdev->family <= CHIP_R600)
 		return;
 
+#ifdef CONFIG_PCI
 	if ((rdev->pdev->bus->max_bus_speed != PCIE_SPEED_5_0GT) &&
 		(rdev->pdev->bus->max_bus_speed != PCIE_SPEED_8_0GT))
 		return;
-
+#endif // CONFIG_PCI
+	
 	speed_cntl = RREG32_PCIE_PORT(PCIE_LC_SPEED_CNTL);
 	if (speed_cntl & LC_CURRENT_DATA_RATE) {
 		DRM_INFO("PCIE gen 2 link speeds already enabled\n");

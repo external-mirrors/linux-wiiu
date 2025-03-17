@@ -1233,8 +1233,10 @@ int r100_cp_init(struct radeon_device *rdev, unsigned ring_size)
 	WREG32(RADEON_CP_CSQ_MODE, 0x00004D4D);
 	WREG32(RADEON_CP_CSQ_CNTL, RADEON_CSQ_PRIBM_INDBM);
 
+#ifdef CONFIG_PCI
 	/* at this point everything should be setup correctly to enable master */
 	pci_set_master(rdev->pdev);
+#endif
 
 	radeon_ring_start(rdev, RADEON_RING_TYPE_GFX_INDEX, &rdev->ring[RADEON_RING_TYPE_GFX_INDEX]);
 	r = radeon_ring_test(rdev, RADEON_RING_TYPE_GFX_INDEX, ring);
@@ -2577,8 +2579,10 @@ void r100_bm_disable(struct radeon_device *rdev)
 	WREG32(R_000030_BUS_CNTL, (tmp & 0xFFFFFFFF) | 0x00000040);
 	tmp = RREG32(RADEON_BUS_CNTL);
 	mdelay(1);
+#ifdef CONFIG_PCI
 	pci_clear_master(rdev->pdev);
 	mdelay(1);
+#endif
 }
 
 int r100_asic_reset(struct radeon_device *rdev, bool hard)
@@ -2601,8 +2605,10 @@ int r100_asic_reset(struct radeon_device *rdev, bool hard)
 	WREG32(RADEON_CP_RB_RPTR_WR, 0);
 	WREG32(RADEON_CP_RB_WPTR, 0);
 	WREG32(RADEON_CP_RB_CNTL, tmp);
+#ifdef CONFIG_PCI
 	/* save PCI state */
 	pci_save_state(rdev->pdev);
+#endif
 	/* disable bus mastering */
 	r100_bm_disable(rdev);
 	WREG32(R_0000F0_RBBM_SOFT_RESET, S_0000F0_SOFT_RESET_SE(1) |
@@ -2623,8 +2629,10 @@ int r100_asic_reset(struct radeon_device *rdev, bool hard)
 	mdelay(1);
 	status = RREG32(R_000E40_RBBM_STATUS);
 	dev_info(rdev->dev, "(%s:%d) RBBM_STATUS=0x%08X\n", __func__, __LINE__, status);
+#ifdef CONFIG_PCI
 	/* restore PCI & busmastering */
 	pci_restore_state(rdev->pdev);
+#endif
 	r100_enable_bm(rdev);
 	/* Check if GPU is idle */
 	if (G_000E40_SE_BUSY(status) || G_000E40_RE_BUSY(status) ||
@@ -2651,6 +2659,7 @@ void r100_set_common_regs(struct radeon_device *rdev)
 	WREG32(RADEON_CAP0_TRIG_CNTL, 0);
 	WREG32(RADEON_CAP1_TRIG_CNTL, 0);
 
+#ifdef CONFIG_PCI
 	/* always set up dac2 on rn50 and some rv100 as lots
 	 * of servers seem to wire it up to a VGA port but
 	 * don't report it in the bios connector
@@ -2680,6 +2689,7 @@ void r100_set_common_regs(struct radeon_device *rdev)
 			force_dac2 = true;
 		break;
 	}
+#endif
 
 	if (force_dac2) {
 		u32 disp_hw_debug = RREG32(RADEON_DISP_HW_DEBUG);
@@ -2776,6 +2786,7 @@ static u32 r100_get_accessible_vram(struct radeon_device *rdev)
 		return aper_size * 2;
 	}
 
+#ifdef CONFIG_PCI
 	/* Older cards have all sorts of funny issues to deal with. First
 	 * check if it's a multifunction card by reading the PCI config
 	 * header type... Limit those to one aperture size
@@ -2786,6 +2797,7 @@ static u32 r100_get_accessible_vram(struct radeon_device *rdev)
 		DRM_INFO("Limiting VRAM to one aperture\n");
 		return aper_size;
 	}
+#endif
 
 	/* Single function older card. We read HDP_APER_CNTL to see how the BIOS
 	 * have set it up. We don't write this as it's broken on some ASICs but
@@ -2801,8 +2813,11 @@ void r100_vram_init_sizes(struct radeon_device *rdev)
 	u64 config_aper_size;
 
 	/* work out accessible VRAM */
+	// XXX HACK
+#ifdef CONFIG_PCI
 	rdev->mc.aper_base = pci_resource_start(rdev->pdev, 0);
 	rdev->mc.aper_size = pci_resource_len(rdev->pdev, 0);
+#endif
 	rdev->mc.visible_vram_size = r100_get_accessible_vram(rdev);
 	/* FIXME we don't use the second aperture yet when we could use it */
 	if (rdev->mc.visible_vram_size > rdev->mc.aper_size)

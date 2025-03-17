@@ -452,6 +452,7 @@ static void ni_init_golden_registers(struct radeon_device *rdev)
 						 (const u32)ARRAY_SIZE(cayman_golden_registers2));
 		break;
 	case CHIP_ARUBA:
+#ifdef CONFIG_PCI
 		if ((rdev->pdev->device == 0x9900) ||
 		    (rdev->pdev->device == 0x9901) ||
 		    (rdev->pdev->device == 0x9903) ||
@@ -477,7 +478,9 @@ static void ni_init_golden_registers(struct radeon_device *rdev)
 			radeon_program_register_sequence(rdev,
 							 dvst_golden_registers2,
 							 (const u32)ARRAY_SIZE(dvst_golden_registers2));
-		} else {
+		} else 
+#endif // CONFIG_PCI
+		{
 			radeon_program_register_sequence(rdev,
 							 scrapper_golden_registers,
 							 (const u32)ARRAY_SIZE(scrapper_golden_registers));
@@ -917,6 +920,7 @@ static void cayman_gpu_init(struct radeon_device *rdev)
 		rdev->config.cayman.max_shader_engines = 1;
 		rdev->config.cayman.max_pipes_per_simd = 4;
 		rdev->config.cayman.max_tile_pipes = 2;
+#ifdef CONFIG_PCI
 		if ((rdev->pdev->device == 0x9900) ||
 		    (rdev->pdev->device == 0x9901) ||
 		    (rdev->pdev->device == 0x9905) ||
@@ -965,7 +969,9 @@ static void cayman_gpu_init(struct radeon_device *rdev)
 			rdev->config.cayman.sx_max_export_size = 128;
 			rdev->config.cayman.sx_max_export_pos_size = 32;
 			rdev->config.cayman.sx_max_export_smx_size = 96;
-		} else {
+		} else 
+#endif // CONFIG_PCI
+		{
 			rdev->config.cayman.max_simds_per_se = 2;
 			rdev->config.cayman.max_backends_per_se = 1;
 			rdev->config.cayman.max_hw_contexts = 4;
@@ -1001,7 +1007,9 @@ static void cayman_gpu_init(struct radeon_device *rdev)
 	WREG32(SRBM_INT_CNTL, 0x1);
 	WREG32(SRBM_INT_ACK, 0x1);
 
+#ifdef CONFIG_PCI
 	evergreen_fix_pci_max_read_req_size(rdev);
+#endif
 
 	RREG32(MC_SHARED_CHMAP);
 	mc_arb_ramcfg = RREG32(MC_ARB_RAMCFG);
@@ -2148,9 +2156,9 @@ static int cayman_startup(struct radeon_device *rdev)
 	int r;
 
 	/* enable pcie gen2 link */
-	evergreen_pcie_gen2_enable(rdev);
+	//evergreen_pcie_gen2_enable(rdev);
 	/* enable aspm */
-	evergreen_program_aspm(rdev);
+	//evergreen_program_aspm(rdev);
 
 	/* scratch needs to be initialized before MC */
 	r = r600_vram_scratch_init(rdev);

@@ -719,11 +719,13 @@ static void rv770_init_golden_registers(struct radeon_device *rdev)
 		radeon_program_register_sequence(rdev,
 						 r7xx_golden_dyn_gpr_registers,
 						 (const u32)ARRAY_SIZE(r7xx_golden_dyn_gpr_registers));
+#ifdef CONFIG_PCI
 		if (rdev->pdev->device == 0x994e)
 			radeon_program_register_sequence(rdev,
 							 rv770ce_golden_registers,
 							 (const u32)ARRAY_SIZE(rv770ce_golden_registers));
 		else
+#endif
 			radeon_program_register_sequence(rdev,
 							 rv770_golden_registers,
 							 (const u32)ARRAY_SIZE(rv770_golden_registers));
@@ -1672,8 +1674,11 @@ static int rv770_mc_init(struct radeon_device *rdev)
 	}
 	rdev->mc.vram_width = numchan * chansize;
 	/* Could aper size report 0 ? */
+	// XXX HACK
+#ifdef CONFIG_PCI
 	rdev->mc.aper_base = pci_resource_start(rdev->pdev, 0);
 	rdev->mc.aper_size = pci_resource_len(rdev->pdev, 0);
+#endif
 	/* Setup GPU memory space */
 	rdev->mc.mc_vram_size = RREG32(CONFIG_MEMSIZE);
 	rdev->mc.real_vram_size = RREG32(CONFIG_MEMSIZE);
@@ -2034,11 +2039,11 @@ static void rv770_pcie_gen2_enable(struct radeon_device *rdev)
 	/* x2 cards have a special sequence */
 	if (ASIC_IS_X2(rdev))
 		return;
-
+#ifdef CONFIG_PCI
 	if ((rdev->pdev->bus->max_bus_speed != PCIE_SPEED_5_0GT) &&
 		(rdev->pdev->bus->max_bus_speed != PCIE_SPEED_8_0GT))
 		return;
-
+#endif // CONFIG_PCI
 	DRM_INFO("enabling PCIE gen 2 link speeds, disable with radeon.pcie_gen2=0\n");
 
 	/* advertise upconfig capability */

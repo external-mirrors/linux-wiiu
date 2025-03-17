@@ -56,6 +56,7 @@ static bool igp_read_bios_from_vram(struct radeon_device *rdev)
 		if (!radeon_card_posted(rdev))
 			return false;
 
+#ifdef CONFIG_PCI
 	rdev->bios = NULL;
 	vram_base = pci_resource_start(rdev->pdev, 0);
 	bios = ioremap(vram_base, size);
@@ -75,6 +76,9 @@ static bool igp_read_bios_from_vram(struct radeon_device *rdev)
 	memcpy_fromio(rdev->bios, bios, size);
 	iounmap(bios);
 	return true;
+#else
+	return false;
+#endif // CONFIG_PCI
 }
 
 static bool radeon_read_bios(struct radeon_device *rdev)
@@ -83,6 +87,8 @@ static bool radeon_read_bios(struct radeon_device *rdev)
 	size_t size;
 
 	rdev->bios = NULL;
+
+#ifdef CONFIG_PCI
 	/* XXX: some cards may return 0 for rom size? ddx has a workaround */
 	bios = pci_map_rom(rdev->pdev, &size);
 	if (!bios) {
@@ -104,10 +110,14 @@ static bool radeon_read_bios(struct radeon_device *rdev)
 	memcpy_fromio(rdev->bios, bios, size);
 	pci_unmap_rom(rdev->pdev, bios);
 	return true;
+#else
+	return false;
+#endif // CONFIG_PCI
 }
 
 static bool radeon_read_platform_bios(struct radeon_device *rdev)
 {
+#ifdef CONFIG_PCI
 	phys_addr_t rom = rdev->pdev->rom;
 	size_t romlen = rdev->pdev->romlen;
 	void __iomem *bios;
@@ -134,6 +144,7 @@ static bool radeon_read_platform_bios(struct radeon_device *rdev)
 	return true;
 free_bios:
 	kfree(rdev->bios);
+#endif // CONFIG_PCI
 	return false;
 }
 
@@ -529,9 +540,11 @@ static bool legacy_read_disabled_bios(struct radeon_device *rdev)
 	crtc_ext_cntl = RREG32(RADEON_CRTC_EXT_CNTL);
 	fp2_gen_cntl = 0;
 
+#ifdef CONFIG_PCI
 	if (rdev->pdev->device == PCI_DEVICE_ID_ATI_RADEON_QY) {
 		fp2_gen_cntl = RREG32(RADEON_FP2_GEN_CNTL);
 	}
+#endif // CONFIG_PCI
 
 	if (!(rdev->flags & RADEON_SINGLE_CRTC)) {
 		crtc2_gen_cntl = RREG32(RADEON_CRTC2_GEN_CNTL);
@@ -566,9 +579,11 @@ static bool legacy_read_disabled_bios(struct radeon_device *rdev)
 		(RADEON_CRTC_SYNC_TRISTAT |
 		 RADEON_CRTC_DISPLAY_DIS)));
 
+#ifdef CONFIG_PCI
 	if (rdev->pdev->device == PCI_DEVICE_ID_ATI_RADEON_QY) {
 		WREG32(RADEON_FP2_GEN_CNTL, (fp2_gen_cntl & ~RADEON_FP2_ON));
 	}
+#endif // CONFIG_PCI
 
 	r = radeon_read_bios(rdev);
 
@@ -584,9 +599,11 @@ static bool legacy_read_disabled_bios(struct radeon_device *rdev)
 		WREG32(RADEON_CRTC2_GEN_CNTL, crtc2_gen_cntl);
 	}
 	WREG32(RADEON_CRTC_EXT_CNTL, crtc_ext_cntl);
+#ifdef CONFIG_PCI
 	if (rdev->pdev->device == PCI_DEVICE_ID_ATI_RADEON_QY) {
 		WREG32(RADEON_FP2_GEN_CNTL, fp2_gen_cntl);
 	}
+#endif // CONFIG_PCI
 	return r;
 }
 

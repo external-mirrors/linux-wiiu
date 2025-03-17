@@ -72,7 +72,7 @@ int radeon_gart_table_ram_alloc(struct radeon_device *rdev)
 {
 	void *ptr;
 
-	ptr = dma_alloc_coherent(&rdev->pdev->dev, rdev->gart.table_size,
+	ptr = dma_alloc_coherent(rdev->dev, rdev->gart.table_size,
 				 &rdev->gart.table_addr, GFP_KERNEL);
 	if (!ptr)
 		return -ENOMEM;
@@ -109,7 +109,7 @@ void radeon_gart_table_ram_free(struct radeon_device *rdev)
 			      rdev->gart.table_size >> PAGE_SHIFT);
 	}
 #endif
-	dma_free_coherent(&rdev->pdev->dev, rdev->gart.table_size,
+	dma_free_coherent(rdev->dev, rdev->gart.table_size,
 			  (void *)rdev->gart.ptr, rdev->gart.table_addr);
 	rdev->gart.ptr = NULL;
 	rdev->gart.table_addr = 0;

@@ -362,11 +362,15 @@ static void r300_gpu_init(struct radeon_device *rdev)
 {
 	uint32_t gb_tile_config, tmp;
 
+#ifdef CONFIG_PCI
 	if ((rdev->family == CHIP_R300 && rdev->pdev->device != 0x4144) ||
 	    (rdev->family == CHIP_R350 && rdev->pdev->device != 0x4148)) {
 		/* r300,r350 */
 		rdev->num_gb_pipes = 2;
 	} else {
+#else
+	{
+#endif // CONFIG_PCI
 		/* rv350,rv370,rv380,r300 AD, r350 AH */
 		rdev->num_gb_pipes = 1;
 	}
@@ -430,8 +434,10 @@ int r300_asic_reset(struct radeon_device *rdev, bool hard)
 	WREG32(RADEON_CP_RB_RPTR_WR, 0);
 	WREG32(RADEON_CP_RB_WPTR, 0);
 	WREG32(RADEON_CP_RB_CNTL, tmp);
+#ifdef CONFIG_PCI
 	/* save PCI state */
 	pci_save_state(rdev->pdev);
+#endif
 	/* disable bus mastering */
 	r100_bm_disable(rdev);
 	WREG32(R_0000F0_RBBM_SOFT_RESET, S_0000F0_SOFT_RESET_VAP(1) |
@@ -454,8 +460,10 @@ int r300_asic_reset(struct radeon_device *rdev, bool hard)
 	mdelay(1);
 	status = RREG32(R_000E40_RBBM_STATUS);
 	dev_info(rdev->dev, "(%s:%d) RBBM_STATUS=0x%08X\n", __func__, __LINE__, status);
+#ifdef CONFIG_PCI
 	/* restore PCI & busmastering */
 	pci_restore_state(rdev->pdev);
+#endif
 	r100_enable_bm(rdev);
 	/* Check if GPU is idle */
 	if (G_000E40_GA_BUSY(status) || G_000E40_VAP_BUSY(status)) {

@@ -247,13 +247,15 @@ int radeon_cik_support = 1;
 MODULE_PARM_DESC(cik_support, "CIK support (1 = enabled (default), 0 = disabled)");
 module_param_named(cik_support, radeon_cik_support, int, 0444);
 
+static const struct drm_driver kms_driver;
+
+#ifdef CONFIG_PCI
+
 static struct pci_device_id pciidlist[] = {
 	radeon_PCI_IDS
 };
 
 MODULE_DEVICE_TABLE(pci, pciidlist);
-
-static const struct drm_driver kms_driver;
 
 static int radeon_pci_probe(struct pci_dev *pdev,
 			    const struct pci_device_id *ent)
@@ -464,6 +466,20 @@ static int radeon_pmops_runtime_idle(struct device *dev)
 	return 1;
 }
 
+static const struct dev_pm_ops radeon_pm_ops = {
+	.suspend = radeon_pmops_suspend,
+	.resume = radeon_pmops_resume,
+	.freeze = radeon_pmops_freeze,
+	.thaw = radeon_pmops_thaw,
+	.poweroff = radeon_pmops_freeze,
+	.restore = radeon_pmops_resume,
+	.runtime_suspend = radeon_pmops_runtime_suspend,
+	.runtime_resume = radeon_pmops_runtime_resume,
+	.runtime_idle = radeon_pmops_runtime_idle,
+};
+
+#endif // CONFIG_PCI
+
 long radeon_drm_ioctl(struct file *filp,
 		      unsigned int cmd, unsigned long arg)
 {
@@ -496,18 +512,6 @@ static long radeon_kms_compat_ioctl(struct file *filp, unsigned int cmd, unsigne
 	return radeon_drm_ioctl(filp, cmd, arg);
 }
 #endif
-
-static const struct dev_pm_ops radeon_pm_ops = {
-	.suspend = radeon_pmops_suspend,
-	.resume = radeon_pmops_resume,
-	.freeze = radeon_pmops_freeze,
-	.thaw = radeon_pmops_thaw,
-	.poweroff = radeon_pmops_freeze,
-	.restore = radeon_pmops_resume,
-	.runtime_suspend = radeon_pmops_runtime_suspend,
-	.runtime_resume = radeon_pmops_runtime_resume,
-	.runtime_idle = radeon_pmops_runtime_idle,
-};
 
 static const struct file_operations radeon_driver_kms_fops = {
 	.owner = THIS_MODULE,
@@ -589,6 +593,8 @@ static const struct drm_driver kms_driver = {
 	.patchlevel = KMS_DRIVER_PATCHLEVEL,
 };
 
+#ifdef CONFIG_PCI
+
 static struct pci_driver radeon_kms_pci_driver = {
 	.name = DRIVER_NAME,
 	.id_table = pciidlist,
@@ -621,6 +627,49 @@ static void __exit radeon_module_exit(void)
 
 module_init(radeon_module_init);
 module_exit(radeon_module_exit);
+
+#endif
+
+static int radeon_platform_probe(struct platform_device *pdev)
+{
+	struct drm_device *dev;
+	unsigned long load_flags = 0;
+	int ret;
+
+	// TODO SI/CIK support
+	// TODO drm_aperture_remove_conflicting_framebuffers
+
+	dev = drm_dev_alloc(&kms_driver, &pdev->dev);
+	if (IS_ERR(dev))
+		return PTR_ERR(dev);
+
+	platform_set_drvdata(pdev, dev);
+
+	ret = drm_dev_register(dev, load_flags);
+	if (ret)
+		goto err_free;
+
+	radeon_fbdev_setup(dev->dev_private); //..huh?
+
+err_free:
+	drm_dev_put(dev);
+	return ret;
+}
+
+static const struct of_device_id radeon_of_match[] = {
+	{ .compatible = "nintendo,latte-gpu7", },
+	{},
+};
+MODULE_DEVICE_TABLE(of, radeon_of_match);
+
+static struct platform_driver radeon_driver = {
+	.probe = radeon_platform_probe,
+	.driver = {
+		.name = "radeon",
+		.of_match_table = radeon_of_match,
+	},
+};
+module_platform_driver(radeon_driver);
 
 MODULE_AUTHOR(DRIVER_AUTHOR);
 MODULE_DESCRIPTION(DRIVER_DESC);

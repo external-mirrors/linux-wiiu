@@ -225,6 +225,7 @@ static void radeon_irq_uninstall(struct radeon_device *rdev)
 	free_irq(pdev->irq, dev);
 }
 
+#ifdef CONFIG_PCI
 /**
  * radeon_msi_ok - asic specific msi checks
  *
@@ -306,6 +307,11 @@ static bool radeon_msi_ok(struct radeon_device *rdev)
 
 	return true;
 }
+#else 
+static bool radeon_msi_ok(struct radeon_device *rdev) {
+	return false;
+}
+#endif // CONFIG_PCI
 
 /**
  * radeon_irq_kms_init - init driver interrupt info
@@ -332,6 +338,7 @@ int radeon_irq_kms_init(struct radeon_device *rdev)
 	/* enable msi */
 	rdev->msi_enabled = 0;
 
+#ifdef CONFIG_PCI
 	if (radeon_msi_ok(rdev)) {
 		int ret = pci_enable_msi(rdev->pdev);
 		if (!ret) {
@@ -339,13 +346,15 @@ int radeon_irq_kms_init(struct radeon_device *rdev)
 			dev_info(rdev->dev, "radeon: using MSI.\n");
 		}
 	}
+#endif // CONFIG_PCI
 
 	INIT_DELAYED_WORK(&rdev->hotplug_work, radeon_hotplug_work_func);
 	INIT_WORK(&rdev->dp_work, radeon_dp_work_func);
 	INIT_WORK(&rdev->audio_work, r600_audio_update_hdmi);
 
 	rdev->irq.installed = true;
-	r = radeon_irq_install(rdev, rdev->pdev->irq);
+	// XXX temp hack
+	r = radeon_irq_install(rdev, 1);//rdev->pdev->irq);
 	if (r) {
 		rdev->irq.installed = false;
 		flush_delayed_work(&rdev->hotplug_work);
@@ -368,8 +377,10 @@ void radeon_irq_kms_fini(struct radeon_device *rdev)
 	if (rdev->irq.installed) {
 		radeon_irq_uninstall(rdev);
 		rdev->irq.installed = false;
+#ifdef CONFIG_PCI
 		if (rdev->msi_enabled)
 			pci_disable_msi(rdev->pdev);
+#endif
 		flush_delayed_work(&rdev->hotplug_work);
 	}
 }

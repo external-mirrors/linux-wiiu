@@ -1695,10 +1695,12 @@ static int si_init_microcode(struct radeon_device *rdev)
 		break;
 	case CHIP_PITCAIRN:
 		chip_name = "PITCAIRN";
+#ifdef CONFIG_PCI
 		if ((rdev->pdev->revision == 0x81) &&
 		    ((rdev->pdev->device == 0x6810) ||
 		     (rdev->pdev->device == 0x6811)))
 			new_smc = true;
+#endif
 		new_chip_name = "pitcairn";
 		pfp_req_size = SI_PFP_UCODE_SIZE * 4;
 		me_req_size = SI_PM4_UCODE_SIZE * 4;
@@ -1710,6 +1712,7 @@ static int si_init_microcode(struct radeon_device *rdev)
 		break;
 	case CHIP_VERDE:
 		chip_name = "VERDE";
+#ifdef CONFIG_PCI
 		if (((rdev->pdev->device == 0x6820) &&
 		     ((rdev->pdev->revision == 0x81) ||
 		      (rdev->pdev->revision == 0x83))) ||
@@ -1720,6 +1723,7 @@ static int si_init_microcode(struct radeon_device *rdev)
 		     ((rdev->pdev->device == 0x6823) ||
 		      (rdev->pdev->device == 0x682b))))
 			new_smc = true;
+#endif
 		new_chip_name = "verde";
 		pfp_req_size = SI_PFP_UCODE_SIZE * 4;
 		me_req_size = SI_PM4_UCODE_SIZE * 4;
@@ -1731,6 +1735,7 @@ static int si_init_microcode(struct radeon_device *rdev)
 		break;
 	case CHIP_OLAND:
 		chip_name = "OLAND";
+#ifdef CONFIG_PCI
 		if (((rdev->pdev->revision == 0x81) &&
 		     ((rdev->pdev->device == 0x6600) ||
 		      (rdev->pdev->device == 0x6604) ||
@@ -1739,6 +1744,7 @@ static int si_init_microcode(struct radeon_device *rdev)
 		    ((rdev->pdev->revision == 0x83) &&
 		     (rdev->pdev->device == 0x6610)))
 			new_smc = true;
+#endif
 		new_chip_name = "oland";
 		pfp_req_size = SI_PFP_UCODE_SIZE * 4;
 		me_req_size = SI_PM4_UCODE_SIZE * 4;
@@ -1749,6 +1755,7 @@ static int si_init_microcode(struct radeon_device *rdev)
 		break;
 	case CHIP_HAINAN:
 		chip_name = "HAINAN";
+#ifdef CONFIG_PCI
 		if (((rdev->pdev->revision == 0x81) &&
 		     (rdev->pdev->device == 0x6660)) ||
 		    ((rdev->pdev->revision == 0x83) &&
@@ -1760,6 +1767,7 @@ static int si_init_microcode(struct radeon_device *rdev)
 		else if ((rdev->pdev->revision == 0xc3) &&
 			 (rdev->pdev->device == 0x6665))
 			banks2_fw = true;
+#endif
 		new_chip_name = "hainan";
 		pfp_req_size = SI_PFP_UCODE_SIZE * 4;
 		me_req_size = SI_PM4_UCODE_SIZE * 4;
@@ -3196,7 +3204,9 @@ static void si_gpu_init(struct radeon_device *rdev)
 	WREG32(SRBM_INT_CNTL, 1);
 	WREG32(SRBM_INT_ACK, 1);
 
+#ifdef CONFIG_PCI
 	evergreen_fix_pci_max_read_req_size(rdev);
+#endif
 
 	WREG32(BIF_FB_EN, FB_READ_EN | FB_WRITE_EN);
 
@@ -4071,8 +4081,10 @@ static void si_gpu_pci_config_reset(struct radeon_device *rdev)
 	si_set_clk_bypass_mode(rdev);
 	/* powerdown spll */
 	si_spll_powerdown(rdev);
+#ifdef CONFIG_PCI
 	/* disable BM */
 	pci_clear_master(rdev->pdev);
+#endif
 	/* reset */
 	radeon_pci_config_reset(rdev);
 	/* wait for asic to come out of reset */
@@ -4250,8 +4262,11 @@ static int si_mc_init(struct radeon_device *rdev)
 	}
 	rdev->mc.vram_width = numchan * chansize;
 	/* Could aper size report 0 ? */
+	// XXX HACK
+#ifdef CONFIG_PCI
 	rdev->mc.aper_base = pci_resource_start(rdev->pdev, 0);
 	rdev->mc.aper_size = pci_resource_len(rdev->pdev, 0);
+#endif
 	/* size in MB on si */
 	tmp = RREG32(CONFIG_MEMSIZE);
 	/* some boards may have garbage in the upper 16 bits */
@@ -6036,9 +6051,9 @@ static int si_irq_init(struct radeon_device *rdev)
 
 	/* force the active interrupt state to all disabled */
 	si_disable_interrupt_state(rdev);
-
+#ifdef CONFIG_PCI
 	pci_set_master(rdev->pdev);
-
+#endif
 	/* enable irqs */
 	si_enable_interrupts(rdev);
 
@@ -6614,9 +6629,9 @@ static int si_startup(struct radeon_device *rdev)
 	int r;
 
 	/* enable pcie gen2/3 link */
-	si_pcie_gen3_enable(rdev);
+	//si_pcie_gen3_enable(rdev);
 	/* enable aspm */
-	si_program_aspm(rdev);
+	//si_program_aspm(rdev);
 
 	/* scratch needs to be initialized before MC */
 	r = r600_vram_scratch_init(rdev);
@@ -7080,6 +7095,7 @@ int si_set_uvd_clocks(struct radeon_device *rdev, u32 vclk, u32 dclk)
 	return 0;
 }
 
+#ifdef CONFIG_PCI
 static void si_pcie_gen3_enable(struct radeon_device *rdev)
 {
 	struct pci_dev *root = rdev->pdev->bus->self;
@@ -7454,6 +7470,7 @@ static void si_program_aspm(struct radeon_device *rdev)
 		}
 	}
 }
+#endif // CONFIG_PCI
 
 static int si_vce_send_vcepll_ctlreq(struct radeon_device *rdev)
 {

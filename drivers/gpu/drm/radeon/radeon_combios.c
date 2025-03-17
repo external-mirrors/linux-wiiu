@@ -893,6 +893,7 @@ struct radeon_encoder_primary_dac *radeon_combios_get_primary_dac_info(struct
 	}
 
 	/* quirks */
+#ifdef CONFIG_PCI
 	/* Radeon 7000 (RV100) */
 	if (((rdev->pdev->device == 0x5159) &&
 	    (rdev->pdev->subsystem_vendor == 0x174B) &&
@@ -904,6 +905,7 @@ struct radeon_encoder_primary_dac *radeon_combios_get_primary_dac_info(struct
 		/* vbios value is bad, use the default */
 		found = 0;
 	}
+#endif
 
 	if (!found) /* fallback to defaults */
 		radeon_legacy_get_primary_dac_info_from_table(rdev, p_dac);
@@ -2223,6 +2225,7 @@ static bool radeon_apply_legacy_quirks(struct drm_device *dev,
 {
 	struct radeon_device *rdev = dev->dev_private;
 
+#ifdef CONFIG_PCI
 	/* Certain IBM chipset RN50s have a BIOS reporting two VGAs,
 	   one with VGA DDC and one with CRT2 DDC. - kill the CRT2 DDC one */
 	if (rdev->pdev->device == 0x515e &&
@@ -2239,6 +2242,7 @@ static bool radeon_apply_legacy_quirks(struct drm_device *dev,
 		if (*legacy_connector == CONNECTOR_DVI_I_LEGACY)
 			return false;
 	}
+#endif // CONFIG_PCI
 
 	return true;
 }
@@ -2247,6 +2251,7 @@ static bool radeon_apply_legacy_tv_quirks(struct drm_device *dev)
 {
 	struct radeon_device *rdev = dev->dev_private;
 
+#ifdef CONFIG_PCI
 	/* Acer 5102 has non-existent TV port */
 	if (rdev->pdev->device == 0x5975 &&
 	    rdev->pdev->subsystem_vendor == 0x1025 &&
@@ -2264,6 +2269,7 @@ static bool radeon_apply_legacy_tv_quirks(struct drm_device *dev)
 	    rdev->pdev->subsystem_vendor == 0x1462 &&
 	    rdev->pdev->subsystem_device == 0x0131)
 		return false;
+#endif // CONFIG_PCI
 
 	return true;
 }
@@ -2413,6 +2419,7 @@ bool radeon_get_legacy_connector_info_from_bios(struct drm_device *dev)
 								   1),
 								  ATOM_DEVICE_CRT1_SUPPORT);
 				}
+#ifdef CONFIG_PCI
 				/* RV100 board with external TDMS bit mis-set.
 				 * Actually uses internal TMDS, clear the bit.
 				 */
@@ -2421,6 +2428,7 @@ bool radeon_get_legacy_connector_info_from_bios(struct drm_device *dev)
 				    rdev->pdev->subsystem_device == 0x029A) {
 					tmp &= ~(1 << 4);
 				}
+#endif // CONFIG_PCI
 				if ((tmp >> 4) & 0x1) {
 					devices |= ATOM_DEVICE_DFP2_SUPPORT;
 					radeon_add_legacy_encoder(dev,
@@ -2709,6 +2717,7 @@ void radeon_combios_get_power_modes(struct radeon_device *rdev)
 	} else {
 		/* boards with a thermal chip, but no overdrive table */
 
+#ifdef CONFIG_PCI
 		/* Asus 9600xt has an f75375 on the monid bus */
 		if ((rdev->pdev->device == 0x4152) &&
 		    (rdev->pdev->subsystem_vendor == 0x1043) &&
@@ -2725,6 +2734,7 @@ void radeon_combios_get_power_modes(struct radeon_device *rdev)
 					 name, info.addr);
 			}
 		}
+#endif // CONFIG_PCI
 	}
 
 	if (rdev->flags & RADEON_IS_MOBILITY) {
@@ -3367,6 +3377,7 @@ void radeon_combios_asic_init(struct drm_device *dev)
 		combios_write_ram_size(dev);
 	}
 
+#ifdef CONFIG_PCI
 	/* quirk for rs4xx HP nx6125 laptop to make it resume
 	 * - it hangs on resume inside the dynclk 1 table.
 	 */
@@ -3405,6 +3416,7 @@ void radeon_combios_asic_init(struct drm_device *dev)
 	    rdev->pdev->subsystem_vendor == 0x1179 &&
 	    rdev->pdev->subsystem_device == 0xff31)
 	        return;
+#endif // CONFIG_PCI
 
 	/* DYN CLK 1 */
 	table = combios_get_table_offset(dev, COMBIOS_DYN_CLK_1_TABLE);

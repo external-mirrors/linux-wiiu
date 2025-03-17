@@ -4129,11 +4129,14 @@ int ni_dpm_init(struct radeon_device *rdev)
 
 	eg_pi->smu_uvd_hs = true;
 
+#ifdef CONFIG_PCI
 	if (rdev->pdev->device == 0x6707) {
 		pi->mclk_strobe_mode_threshold = 55000;
 		pi->mclk_edc_enable_threshold = 55000;
 		eg_pi->mclk_edc_wr_enable_threshold = 55000;
-	} else {
+	} else 
+#endif
+	{
 		pi->mclk_strobe_mode_threshold = 40000;
 		pi->mclk_edc_enable_threshold = 40000;
 		eg_pi->mclk_edc_wr_enable_threshold = 40000;
@@ -4211,6 +4214,7 @@ int ni_dpm_init(struct radeon_device *rdev)
 	ni_pi->cac_data.leakage_coefficients.av = 51;
 	ni_pi->cac_data.leakage_coefficients.bv = 2957;
 
+#ifdef CONFIG_PCI
 	switch (rdev->pdev->device) {
 	case 0x6700:
 	case 0x6701:
@@ -4224,7 +4228,9 @@ int ni_dpm_init(struct radeon_device *rdev)
 	case 0x671D:
 	case 0x671C:
 	default:
+#endif
 		ni_pi->cac_weights = &cac_weights_cayman_pro;
+#ifdef CONFIG_PCI
 		break;
 	case 0x6704:
 	case 0x6706:
@@ -4234,6 +4240,7 @@ int ni_dpm_init(struct radeon_device *rdev)
 		ni_pi->cac_weights = &cac_weights_cayman_le;
 		break;
 	}
+#endif
 
 	if (ni_pi->cac_weights->enable_power_containment_by_default) {
 		ni_pi->enable_power_containment = true;

@@ -186,7 +186,7 @@ static struct ci_ps *ci_get_ps(struct radeon_ps *rps)
 static void ci_initialize_powertune_defaults(struct radeon_device *rdev)
 {
 	struct ci_power_info *pi = ci_get_pi(rdev);
-
+#ifdef CONFIG_PCI
 	switch (rdev->pdev->device) {
 	case 0x6649:
 	case 0x6650:
@@ -195,7 +195,9 @@ static void ci_initialize_powertune_defaults(struct radeon_device *rdev)
 	case 0x665C:
 	case 0x665D:
 	default:
+#endif
 		pi->powertune_defaults = &defaults_bonaire_xt;
+#ifdef CONFIG_PCI
 		break;
 	case 0x6640:
 	case 0x6641:
@@ -222,7 +224,7 @@ static void ci_initialize_powertune_defaults(struct radeon_device *rdev)
 		pi->powertune_defaults = &defaults_bonaire_xt;
 		break;
 	}
-
+#endif // CONFIG_PCI
 	pi->dte_tj_offset = 0;
 
 	pi->caps_power_containment = true;
@@ -2463,7 +2465,7 @@ static void ci_register_patching_mc_arb(struct radeon_device *rdev,
 
 	tmp = RREG32(MC_SEQ_MISC0);
 	patch = ((tmp & 0x0000f00) == 0x300) ? true : false;
-
+#ifdef CONFIG_PCI
 	if (patch &&
 	    ((rdev->pdev->device == 0x67B0) ||
 	     (rdev->pdev->device == 0x67B1))) {
@@ -2477,6 +2479,7 @@ static void ci_register_patching_mc_arb(struct radeon_device *rdev,
 			*dram_timimg2 |= tmp2 << 16;
 		}
 	}
+#endif // CONFIG_PCI
 }
 
 
@@ -3305,7 +3308,7 @@ static int ci_populate_all_memory_levels(struct radeon_device *rdev)
 	}
 
 	pi->smc_state_table.MemoryLevel[0].EnabledForActivity = 1;
-
+#ifdef CONFIG_PCI
 	if ((dpm_table->mclk_table.count >= 2) &&
 	    ((rdev->pdev->device == 0x67B0) || (rdev->pdev->device == 0x67B1))) {
 		pi->smc_state_table.MemoryLevel[1].MinVddc =
@@ -3313,6 +3316,7 @@ static int ci_populate_all_memory_levels(struct radeon_device *rdev)
 		pi->smc_state_table.MemoryLevel[1].MinVddcPhases =
 			pi->smc_state_table.MemoryLevel[0].MinVddcPhases;
 	}
+#endif // CONFIG_PCI
 
 	pi->smc_state_table.MemoryLevel[0].ActivityLevel = cpu_to_be16(0x1F);
 
@@ -4501,7 +4505,7 @@ static int ci_register_patching_mc_seq(struct radeon_device *rdev,
 
 	tmp = RREG32(MC_SEQ_MISC0);
 	patch = ((tmp & 0x0000f00) == 0x300) ? true : false;
-
+#ifdef CONFIG_PCI
 	if (patch &&
 	    ((rdev->pdev->device == 0x67B0) ||
 	     (rdev->pdev->device == 0x67B1))) {
@@ -4578,6 +4582,7 @@ static int ci_register_patching_mc_seq(struct radeon_device *rdev,
 		WREG32(MC_SEQ_IO_DEBUG_INDEX, 3);
 		WREG32(MC_SEQ_IO_DEBUG_DATA, tmp);
 	}
+#endif // CONFIG_PCI
 
 	return 0;
 }
@@ -5652,14 +5657,14 @@ int ci_dpm_init(struct radeon_device *rdev)
 	u8 frev, crev;
 	struct ci_power_info *pi;
 	enum pci_bus_speed speed_cap = PCI_SPEED_UNKNOWN;
-	struct pci_dev *root = rdev->pdev->bus->self;
+	//struct pci_dev *root = rdev->pdev->bus->self;
 	int ret;
 
 	pi = kzalloc(sizeof(struct ci_power_info), GFP_KERNEL);
 	if (pi == NULL)
 		return -ENOMEM;
 	rdev->pm.dpm.priv = pi;
-
+#ifdef CONFIG_PCI
 	if (!pci_is_root_bus(rdev->pdev->bus))
 		speed_cap = pcie_get_speed_cap(root);
 	if (speed_cap == PCI_SPEED_UNKNOWN) {
@@ -5676,7 +5681,7 @@ int ci_dpm_init(struct radeon_device *rdev)
 			pi->sys_pcie_mask = RADEON_PCIE_SPEED_25;
 	}
 	pi->force_pcie_gen = RADEON_PCIE_GEN_INVALID;
-
+#endif
 	pi->pcie_gen_performance.max = RADEON_PCIE_GEN1;
 	pi->pcie_gen_performance.min = RADEON_PCIE_GEN3;
 	pi->pcie_gen_powersaving.max = RADEON_PCIE_GEN1;
@@ -5730,13 +5735,13 @@ int ci_dpm_init(struct radeon_device *rdev)
 	pi->mclk_dpm_key_disabled = 0;
 	pi->pcie_dpm_key_disabled = 0;
 	pi->thermal_sclk_dpm_enabled = 0;
-
+#ifdef CONFIG_PCI
 	/* mclk dpm is unstable on some R7 260X cards with the old mc ucode */
 	if ((rdev->pdev->device == 0x6658) &&
 	    (rdev->mc_fw->size == (BONAIRE_MC_UCODE_SIZE * 4))) {
 		pi->mclk_dpm_key_disabled = 1;
 	}
-
+#endif
 	pi->caps_sclk_ds = true;
 
 	pi->mclk_strobe_mode_threshold = 40000;

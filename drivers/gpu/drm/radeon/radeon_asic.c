@@ -2399,6 +2399,7 @@ int radeon_asic_init(struct radeon_device *rdev)
 	case CHIP_RS780:
 	case CHIP_RS880:
 		rdev->asic = &rs780_asic;
+#ifdef CONFIG_PCI
 		/* 760G/780V/880V don't have UVD */
 		if ((rdev->pdev->device == 0x9616)||
 		    (rdev->pdev->device == 0x9611)||
@@ -2407,6 +2408,7 @@ int radeon_asic_init(struct radeon_device *rdev)
 		    (rdev->pdev->device == 0x9713))
 			rdev->has_uvd = false;
 		else
+#endif
 			rdev->has_uvd = true;
 		break;
 	case CHIP_RV770:

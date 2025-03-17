@@ -1274,6 +1274,7 @@ int evergreen_set_uvd_clocks(struct radeon_device *rdev, u32 vclk, u32 dclk)
 	return 0;
 }
 
+#ifdef CONFIG_PCI
 void evergreen_fix_pci_max_read_req_size(struct radeon_device *rdev)
 {
 	int readrq;
@@ -1287,6 +1288,7 @@ void evergreen_fix_pci_max_read_req_size(struct radeon_device *rdev)
 	if ((v == 0) || (v == 6) || (v == 7))
 		pcie_set_readrq(rdev->pdev, 512);
 }
+#endif
 
 void dce4_program_fmt(struct drm_encoder *encoder)
 {
@@ -3270,12 +3272,14 @@ static void evergreen_gpu_init(struct radeon_device *rdev)
 		rdev->config.evergreen.num_ses = 1;
 		rdev->config.evergreen.max_pipes = 4;
 		rdev->config.evergreen.max_tile_pipes = 4;
+#ifdef CONFIG_PCI
 		if (rdev->pdev->device == 0x9648)
 			rdev->config.evergreen.max_simds = 3;
 		else if ((rdev->pdev->device == 0x9647) ||
 			 (rdev->pdev->device == 0x964a))
 			rdev->config.evergreen.max_simds = 4;
 		else
+#endif
 			rdev->config.evergreen.max_simds = 5;
 		rdev->config.evergreen.max_backends = 2 * rdev->config.evergreen.num_ses;
 		rdev->config.evergreen.max_gprs = 256;
@@ -3397,7 +3401,9 @@ static void evergreen_gpu_init(struct radeon_device *rdev)
 	WREG32(SRBM_INT_CNTL, 0x1);
 	WREG32(SRBM_INT_ACK, 0x1);
 
+#ifdef CONFIG_PCI
 	evergreen_fix_pci_max_read_req_size(rdev);
+#endif
 
 	RREG32(MC_SHARED_CHMAP);
 	if ((rdev->family == CHIP_PALM) ||
@@ -3747,8 +3753,11 @@ int evergreen_mc_init(struct radeon_device *rdev)
 	}
 	rdev->mc.vram_width = numchan * chansize;
 	/* Could aper size report 0 ? */
+	// XXX HACK
+#ifdef CONFIG_PCI
 	rdev->mc.aper_base = pci_resource_start(rdev->pdev, 0);
 	rdev->mc.aper_size = pci_resource_len(rdev->pdev, 0);
+#endif
 	/* Setup GPU memory space */
 	if ((rdev->family == CHIP_PALM) ||
 	    (rdev->family == CHIP_SUMO) ||
@@ -4033,8 +4042,10 @@ void evergreen_gpu_pci_config_reset(struct radeon_device *rdev)
 
 	/* set mclk/sclk to bypass */
 	rv770_set_clk_bypass_mode(rdev);
+#ifdef CONFIG_PCI
 	/* disable BM */
 	pci_clear_master(rdev->pdev);
+#endif
 	/* disable mem access */
 	evergreen_mc_stop(rdev, &save);
 	if (evergreen_mc_wait_for_idle(rdev)) {
@@ -5005,9 +5016,9 @@ static int evergreen_startup(struct radeon_device *rdev)
 	int r;
 
 	/* enable pcie gen2 link */
-	evergreen_pcie_gen2_enable(rdev);
+	//evergreen_pcie_gen2_enable(rdev);
 	/* enable aspm */
-	evergreen_program_aspm(rdev);
+	//evergreen_program_aspm(rdev);
 
 	/* scratch needs to be initialized before MC */
 	r = r600_vram_scratch_init(rdev);
@@ -5323,6 +5334,7 @@ void evergreen_fini(struct radeon_device *rdev)
 	rdev->bios = NULL;
 }
 
+#ifdef CONFIG_PCI
 void evergreen_pcie_gen2_enable(struct radeon_device *rdev)
 {
 	u32 link_width_cntl, speed_cntl;
@@ -5535,3 +5547,4 @@ void evergreen_program_aspm(struct radeon_device *rdev)
 	if (pcie_lc_cntl != pcie_lc_cntl_old)
 		WREG32_PCIE_PORT(PCIE_LC_CNTL, pcie_lc_cntl);
 }
+#endif // CONFIG_PCI

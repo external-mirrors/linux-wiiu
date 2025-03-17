@@ -2538,11 +2538,12 @@ int kv_dpm_init(struct radeon_device *rdev)
 		pi->at[i] = TRINITY_AT_DFLT;
 
 	pi->sram_end = SMC_RAM_END;
-
+#ifdef CONFIG_PCI
 	/* Enabling nb dpm on an asrock system prevents dpm from working */
 	if (rdev->pdev->subsystem_vendor == 0x1849)
 		pi->enable_nb_dpm = false;
 	else
+#endif
 		pi->enable_nb_dpm = true;
 
 	pi->caps_power_containment = true;

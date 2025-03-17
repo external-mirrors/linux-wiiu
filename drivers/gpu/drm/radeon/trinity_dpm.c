@@ -1916,6 +1916,7 @@ int trinity_dpm_init(struct radeon_device *rdev)
 		pi->at[i] = TRINITY_AT_DFLT;
 
 	if (radeon_bapm == -1) {
+#ifdef CONFIG_PCI
 		/* There are stability issues reported on with
 		 * bapm enabled when switching between AC and battery
 		 * power.  At the same time, some MSI boards hang
@@ -1925,6 +1926,7 @@ int trinity_dpm_init(struct radeon_device *rdev)
 		if (rdev->pdev->subsystem_vendor == 0x1462)
 			pi->enable_bapm = true;
 		else
+#endif
 			pi->enable_bapm = false;
 	} else if (radeon_bapm == 0) {
 		pi->enable_bapm = false;

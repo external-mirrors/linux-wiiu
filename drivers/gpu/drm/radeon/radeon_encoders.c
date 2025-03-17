@@ -174,6 +174,7 @@ static void radeon_encoder_add_backlight(struct radeon_encoder *radeon_encoder,
 	} else if (radeon_backlight == 1) {
 		use_bl = true;
 	} else if (radeon_backlight == -1) {
+#ifdef CONFIG_PCI
 		/* Quirks */
 		/* Amilo Xi 2550 only works with acpi bl */
 		if ((rdev->pdev->device == 0x9583) &&
@@ -187,6 +188,7 @@ static void radeon_encoder_add_backlight(struct radeon_encoder *radeon_encoder,
 			use_bl = false;
 #endif
 		else
+#endif // CONFIG_PCI
 			use_bl = true;
 	}
 

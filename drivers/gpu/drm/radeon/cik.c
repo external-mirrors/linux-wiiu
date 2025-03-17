@@ -1918,12 +1918,14 @@ int ci_mc_load_microcode(struct radeon_device *rdev)
 		}
 
 		tmp = RREG32(MC_SEQ_MISC0);
+		#ifdef CONFIG_PCI
 		if ((rdev->pdev->device == 0x6649) && ((tmp & 0xff00) == 0x5600)) {
 			WREG32(MC_SEQ_IO_DEBUG_INDEX, 5);
 			WREG32(MC_SEQ_IO_DEBUG_DATA, 0x00000023);
 			WREG32(MC_SEQ_IO_DEBUG_INDEX, 9);
 			WREG32(MC_SEQ_IO_DEBUG_DATA, 0x000001f0);
 		}
+		#endif // CONFIG_PCI
 
 		/* load the MC ucode */
 		for (i = 0; i < ucode_size; i++) {
@@ -1981,10 +1983,12 @@ static int cik_init_microcode(struct radeon_device *rdev)
 	switch (rdev->family) {
 	case CHIP_BONAIRE:
 		chip_name = "BONAIRE";
+#ifdef CONFIG_PCI
 		if ((rdev->pdev->revision == 0x80) ||
 		    (rdev->pdev->revision == 0x81) ||
 		    (rdev->pdev->device == 0x665f))
 			new_smc = true;
+#endif
 		new_chip_name = "bonaire";
 		pfp_req_size = CIK_PFP_UCODE_SIZE * 4;
 		me_req_size = CIK_ME_UCODE_SIZE * 4;
@@ -1999,8 +2003,10 @@ static int cik_init_microcode(struct radeon_device *rdev)
 		break;
 	case CHIP_HAWAII:
 		chip_name = "HAWAII";
+#ifdef CONFIG_PCI
 		if (rdev->pdev->revision == 0x80)
 			new_smc = true;
+#endif
 		new_chip_name = "hawaii";
 		pfp_req_size = CIK_PFP_UCODE_SIZE * 4;
 		me_req_size = CIK_ME_UCODE_SIZE * 4;
@@ -5177,8 +5183,10 @@ static void cik_gpu_pci_config_reset(struct radeon_device *rdev)
 	if (rdev->flags & RADEON_IS_IGP)
 		kv_save_regs_for_reset(rdev, &kv_save);
 
+#ifdef CONFIG_PCI
 	/* disable BM */
 	pci_clear_master(rdev->pdev);
+#endif
 	/* reset */
 	radeon_pci_config_reset(rdev);
 
@@ -5371,8 +5379,11 @@ static int cik_mc_init(struct radeon_device *rdev)
 	}
 	rdev->mc.vram_width = numchan * chansize;
 	/* Could aper size report 0 ? */
+	// XXX HACK
+#ifdef CONFIG_PCI
 	rdev->mc.aper_base = pci_resource_start(rdev->pdev, 0);
 	rdev->mc.aper_size = pci_resource_len(rdev->pdev, 0);
+#endif
 	/* size in MB on si */
 	rdev->mc.mc_vram_size = RREG32(CONFIG_MEMSIZE) * 1024ULL * 1024ULL;
 	rdev->mc.real_vram_size = RREG32(CONFIG_MEMSIZE) * 1024ULL * 1024ULL;
@@ -6994,9 +7005,9 @@ static int cik_irq_init(struct radeon_device *rdev)
 
 	/* force the active interrupt state to all disabled */
 	cik_disable_interrupt_state(rdev);
-
+#ifdef CONFIG_PCI
 	pci_set_master(rdev->pdev);
-
+#endif
 	/* enable irqs */
 	cik_enable_interrupts(rdev);
 
@@ -8280,9 +8291,9 @@ static int cik_startup(struct radeon_device *rdev)
 	int r;
 
 	/* enable pcie gen2/3 link */
-	cik_pcie_gen3_enable(rdev);
+	//cik_pcie_gen3_enable(rdev);
 	/* enable aspm */
-	cik_program_aspm(rdev);
+	//cik_program_aspm(rdev);
 
 	/* scratch needs to be initialized before MC */
 	r = r600_vram_scratch_init(rdev);
@@ -9478,7 +9489,7 @@ int cik_set_vce_clocks(struct radeon_device *rdev, u32 evclk, u32 ecclk)
 
 	return 0;
 }
-
+#ifdef CONFIG_PCI
 static void cik_pcie_gen3_enable(struct radeon_device *rdev)
 {
 	struct pci_dev *root = rdev->pdev->bus->self;
@@ -9797,3 +9808,4 @@ static void cik_program_aspm(struct radeon_device *rdev)
 		}
 	}
 }
+#endif // CONFIG_PCI

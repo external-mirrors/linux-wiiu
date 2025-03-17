@@ -103,10 +103,12 @@ void r420_pipes_init(struct radeon_device *rdev)
 	gb_pipe_select = RREG32(R400_GB_PIPE_SELECT);
 	num_pipes = ((gb_pipe_select >> 12) & 3) + 1;
 
+#ifdef CONFIG_PCI
 	/* SE chips have 1 pipe */
 	if ((rdev->pdev->device == 0x5e4c) ||
 	    (rdev->pdev->device == 0x5e4f))
 		num_pipes = 1;
+#endif
 
 	rdev->num_gb_pipes = num_pipes;
 	tmp = 0;

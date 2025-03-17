@@ -1855,7 +1855,7 @@ static void si_initialize_powertune_defaults(struct radeon_device *rdev)
 		si_pi->cac_override = cac_override_tahiti;
 		si_pi->powertune_data = &powertune_data_tahiti;
 		si_pi->dte_data = dte_data_tahiti;
-
+#ifdef CONFIG_PCI
 		switch (rdev->pdev->device) {
 		case 0x6798:
 			si_pi->dte_data.enable_dte_by_default = true;
@@ -1883,7 +1883,9 @@ static void si_initialize_powertune_defaults(struct radeon_device *rdev)
 				DRM_ERROR("DTE is not enabled!\n");
 			break;
 		}
+#endif // CONFIG_PCI
 	} else if (rdev->family == CHIP_PITCAIRN) {
+#ifdef CONFIG_PCI
 		switch (rdev->pdev->device) {
 		case 0x6810:
 		case 0x6818:
@@ -1913,18 +1915,21 @@ static void si_initialize_powertune_defaults(struct radeon_device *rdev)
 			update_dte_from_pl2 = true;
 			break;
 		default:
+#endif
 			si_pi->cac_weights = cac_weights_pitcairn;
 			si_pi->lcac_config = lcac_pitcairn;
 			si_pi->cac_override = cac_override_pitcairn;
 			si_pi->powertune_data = &powertune_data_pitcairn;
 			si_pi->dte_data = dte_data_pitcairn;
+#ifdef CONFIG_PCI
 			break;
 		}
+#endif
 	} else if (rdev->family == CHIP_VERDE) {
 		si_pi->lcac_config = lcac_cape_verde;
 		si_pi->cac_override = cac_override_cape_verde;
 		si_pi->powertune_data = &powertune_data_cape_verde;
-
+#ifdef CONFIG_PCI
 		switch (rdev->pdev->device) {
 		case 0x683B:
 		case 0x683F:
@@ -1968,11 +1973,15 @@ static void si_initialize_powertune_defaults(struct radeon_device *rdev)
 			si_pi->dte_data = dte_data_venus_pro;
 			break;
 		default:
+#endif
 			si_pi->cac_weights = cac_weights_cape_verde;
 			si_pi->dte_data = dte_data_cape_verde;
+#ifdef CONFIG_PCI
 			break;
 		}
+#endif
 	} else if (rdev->family == CHIP_OLAND) {
+#ifdef CONFIG_PCI
 		switch (rdev->pdev->device) {
 		case 0x6601:
 		case 0x6621:
@@ -2015,13 +2024,16 @@ static void si_initialize_powertune_defaults(struct radeon_device *rdev)
 			update_dte_from_pl2 = true;
 			break;
 		default:
+#endif
 			si_pi->cac_weights = cac_weights_oland;
 			si_pi->lcac_config = lcac_oland;
 			si_pi->cac_override = cac_override_oland;
 			si_pi->powertune_data = &powertune_data_oland;
 			si_pi->dte_data = dte_data_oland;
+#ifdef CONFIG_PCI
 			break;
 		}
+#endif
 	} else if (rdev->family == CHIP_HAINAN) {
 		si_pi->cac_weights = cac_weights_hainan;
 		si_pi->lcac_config = lcac_oland;
@@ -2955,7 +2967,7 @@ static void si_apply_state_adjust_rules(struct radeon_device *rdev,
 	u32 max_sclk_vddc, max_mclk_vddci, max_mclk_vddc;
 	u32 max_sclk = 0, max_mclk = 0;
 	int i;
-
+#ifdef CONFIG_PCI
 	if (rdev->family == CHIP_HAINAN) {
 		if ((rdev->pdev->revision == 0x81) ||
 		    (rdev->pdev->revision == 0xC3) ||
@@ -2983,7 +2995,7 @@ static void si_apply_state_adjust_rules(struct radeon_device *rdev,
 		if (rdev->pm.dpm.high_pixelclock_count > 1)
 			disable_sclk_switching = true;
 	}
-
+#endif // CONFIG_PCI
 	if (rps->vce_active) {
 		rps->evclk = rdev->pm.dpm.vce_states[rdev->pm.dpm.vce_level].evclk;
 		rps->ecclk = rdev->pm.dpm.vce_states[rdev->pm.dpm.vce_level].ecclk;
@@ -3202,11 +3214,11 @@ static bool si_is_special_1gb_platform(struct radeon_device *rdev)
 	bank = ((tmp & NOOFBANK_MASK) >> NOOFBANK_SHIFT) + 2;
 
 	density = (1 << (row + column - 20 + bank)) * width;
-
+#ifdef CONFIG_PCI
 	if ((rdev->pdev->device == 0x6819) &&
 	    is_memory_gddr5 && is_special && (density == 0x400))
 		ret = true;
-
+#endif
 	return ret;
 }
 
@@ -4700,7 +4712,7 @@ static int si_init_smc_table(struct radeon_device *rdev)
 		table->systemFlags |= PPSMC_SYSTEMFLAG_GPIO_DC;
 
 	if (rdev->pm.dpm.platform_caps & ATOM_PP_PLATFORM_CAP_REGULATOR_HOT) {
-		if ((rdev->pdev->device != 0x6818) && (rdev->pdev->device != 0x6819))
+		//if ((rdev->pdev->device != 0x6818) && (rdev->pdev->device != 0x6819))
 			table->systemFlags |= PPSMC_SYSTEMFLAG_REGULATOR_HOT;
 	}
 
@@ -5811,6 +5823,7 @@ static void si_set_max_cu_value(struct radeon_device *rdev)
 	struct si_power_info *si_pi = si_get_pi(rdev);
 
 	if (rdev->family == CHIP_VERDE) {
+#ifdef CONFIG_PCI
 		switch (rdev->pdev->device) {
 		case 0x6820:
 		case 0x6825:
@@ -5839,9 +5852,12 @@ static void si_set_max_cu_value(struct radeon_device *rdev)
 			si_pi->max_cu = 8;
 			break;
 		default:
+#endif
 			si_pi->max_cu = 0;
+#ifdef CONFIG_PCI
 			break;
 		}
+#endif
 	} else {
 		si_pi->max_cu = 0;
 	}
@@ -6885,7 +6901,7 @@ int si_dpm_init(struct radeon_device *rdev)
 	struct si_power_info *si_pi;
 	struct atom_clock_dividers dividers;
 	enum pci_bus_speed speed_cap = PCI_SPEED_UNKNOWN;
-	struct pci_dev *root = rdev->pdev->bus->self;
+	//struct pci_dev *root = rdev->pdev->bus->self;
 	int ret;
 
 	si_pi = kzalloc(sizeof(struct si_power_info), GFP_KERNEL);
@@ -6895,7 +6911,7 @@ int si_dpm_init(struct radeon_device *rdev)
 	ni_pi = &si_pi->ni;
 	eg_pi = &ni_pi->eg;
 	pi = &eg_pi->rv7xx;
-
+#ifdef CONFIG_PCI
 	if (!pci_is_root_bus(rdev->pdev->bus))
 		speed_cap = pcie_get_speed_cap(root);
 	if (speed_cap == PCI_SPEED_UNKNOWN) {
@@ -6911,6 +6927,7 @@ int si_dpm_init(struct radeon_device *rdev)
 		else
 			si_pi->sys_pcie_mask = RADEON_PCIE_SPEED_25;
 	}
+#endif
 	si_pi->force_pcie_gen = RADEON_PCIE_GEN_INVALID;
 	si_pi->boot_pcie_gen = si_get_current_pcie_speed(rdev);
 

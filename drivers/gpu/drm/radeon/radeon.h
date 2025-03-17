@@ -2300,7 +2300,9 @@ typedef void (*radeon_wreg_t)(struct radeon_device*, uint32_t, uint32_t);
 struct radeon_device {
 	struct device			*dev;
 	struct drm_device		*ddev;
+#ifdef CONFIG_PCI
 	struct pci_dev			*pdev;
+#endif
 #ifdef __alpha__
 	struct pci_controller		*hose;
 #endif
@@ -2445,7 +2447,6 @@ struct radeon_device {
 bool radeon_is_px(struct drm_device *dev);
 int radeon_device_init(struct radeon_device *rdev,
 		       struct drm_device *ddev,
-		       struct pci_dev *pdev,
 		       uint32_t flags);
 void radeon_device_fini(struct radeon_device *rdev);
 int radeon_gpu_wait_for_idle(struct radeon_device *rdev);
@@ -2596,8 +2597,12 @@ void r100_pll_errata_after_index(struct radeon_device *rdev);
 /*
  * ASICs helpers.
  */
+#ifdef CONFIG_PCI
 #define ASIC_IS_RN50(rdev) ((rdev->pdev->device == 0x515e) || \
 			    (rdev->pdev->device == 0x5969))
+#else
+#define ASIC_IS_RN50(rdev) (false)
+#endif
 #define ASIC_IS_RV100(rdev) ((rdev->family == CHIP_RV100) || \
 		(rdev->family == CHIP_RV200) || \
 		(rdev->family == CHIP_RS100) || \
@@ -2614,6 +2619,7 @@ void r100_pll_errata_after_index(struct radeon_device *rdev);
 		(rdev->family == CHIP_RV410) ||			\
 		(rdev->family == CHIP_RS400) ||			\
 		(rdev->family == CHIP_RS480))
+#ifdef CONFIG_PCI
 #define ASIC_IS_X2(rdev) ((rdev->pdev->device == 0x9441) || \
 		(rdev->pdev->device == 0x9443) || \
 		(rdev->pdev->device == 0x944B) || \
@@ -2622,6 +2628,9 @@ void r100_pll_errata_after_index(struct radeon_device *rdev);
 		(rdev->pdev->device == 0x950F) || \
 		(rdev->pdev->device == 0x689C) || \
 		(rdev->pdev->device == 0x689D))
+#else
+#define ASIC_IS_X2(rdev) (false)
+#endif // CONFIG_PCI
 #define ASIC_IS_AVIVO(rdev) ((rdev->family >= CHIP_RS600))
 #define ASIC_IS_DCE2(rdev) ((rdev->family == CHIP_RS600)  ||	\
 			    (rdev->family == CHIP_RS690)  ||	\
@@ -2644,6 +2653,7 @@ void r100_pll_errata_after_index(struct radeon_device *rdev);
 #define ASIC_IS_DCE83(rdev) ((rdev->family == CHIP_KABINI) || \
 			     (rdev->family == CHIP_MULLINS))
 
+#ifdef CONFIG_PCI
 #define ASIC_IS_LOMBOK(rdev) ((rdev->pdev->device == 0x6849) || \
 			      (rdev->pdev->device == 0x6850) || \
 			      (rdev->pdev->device == 0x6858) || \
@@ -2652,7 +2662,10 @@ void r100_pll_errata_after_index(struct radeon_device *rdev);
 			      (rdev->pdev->device == 0x6841) || \
 			      (rdev->pdev->device == 0x6842) || \
 			      (rdev->pdev->device == 0x6843))
-
+#else
+#define ASIC_IS_LOMBOK(rdev) (false)
+#endif
+				
 /*
  * BIOS helpers.
  */

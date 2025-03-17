@@ -168,6 +168,7 @@ static void radeon_device_handle_px_quirks(struct radeon_device *rdev)
 {
 	struct radeon_px_quirk *p = radeon_px_quirk_list;
 
+#ifdef CONFIG_PCI
 	/* Apply PX quirks */
 	while (p && p->chip_device != 0) {
 		if (rdev->pdev->vendor == p->chip_vendor &&
@@ -179,6 +180,7 @@ static void radeon_device_handle_px_quirks(struct radeon_device *rdev)
 		}
 		++p;
 	}
+#endif
 
 	if (rdev->px_quirk_flags & RADEON_PX_QUIRK_DISABLE_PX)
 		rdev->flags &= ~RADEON_IS_PX;
@@ -227,7 +229,9 @@ void radeon_program_register_sequence(struct radeon_device *rdev,
 
 void radeon_pci_config_reset(struct radeon_device *rdev)
 {
+#ifdef CONFIG_PCI
 	pci_write_config_dword(rdev->pdev, 0x7c, RADEON_ASIC_RESET_DATA);
+#endif
 }
 
 /**
@@ -338,8 +342,10 @@ void radeon_scratch_free(struct radeon_device *rdev, uint32_t reg)
 static int radeon_doorbell_init(struct radeon_device *rdev)
 {
 	/* doorbell bar mapping */
+#ifdef CONFIG_PCI
 	rdev->doorbell.base = pci_resource_start(rdev->pdev, 2);
 	rdev->doorbell.size = pci_resource_len(rdev->pdev, 2);
+#endif
 
 	rdev->doorbell.num_doorbells = min_t(u32, rdev->doorbell.size / sizeof(u32), RADEON_MAX_DOORBELLS);
 	if (rdev->doorbell.num_doorbells == 0)
@@ -661,13 +667,13 @@ bool radeon_card_posted(struct radeon_device *rdev)
 	if (rdev->family >= CHIP_BONAIRE &&
 	    radeon_device_is_virtual())
 		return false;
-
+#ifdef CONFIG_PCI
 	/* required for EFI mode on macbook2,1 which uses an r5xx asic */
 	if (efi_enabled(EFI_BOOT) &&
 	    (rdev->pdev->subsystem_vendor == PCI_VENDOR_ID_APPLE) &&
 	    (rdev->family < CHIP_R600))
 		return false;
-
+#endif
 	if (ASIC_IS_NODCE(rdev))
 		goto check_memsize;
 
@@ -785,10 +791,10 @@ int radeon_dummy_page_init(struct radeon_device *rdev)
 	rdev->dummy_page.page = alloc_page(GFP_DMA32 | GFP_KERNEL | __GFP_ZERO);
 	if (rdev->dummy_page.page == NULL)
 		return -ENOMEM;
-	rdev->dummy_page.addr = dma_map_page(&rdev->pdev->dev, rdev->dummy_page.page,
+	rdev->dummy_page.addr = dma_map_page(rdev->dev, rdev->dummy_page.page,
 					0, PAGE_SIZE, DMA_BIDIRECTIONAL);
-	if (dma_mapping_error(&rdev->pdev->dev, rdev->dummy_page.addr)) {
-		dev_err(&rdev->pdev->dev, "Failed to DMA MAP the dummy page\n");
+	if (dma_mapping_error(rdev->dev, rdev->dummy_page.addr)) {
+		dev_err(rdev->dev, "Failed to DMA MAP the dummy page\n");
 		__free_page(rdev->dummy_page.page);
 		rdev->dummy_page.page = NULL;
 		return -ENOMEM;
@@ -809,7 +815,7 @@ void radeon_dummy_page_fini(struct radeon_device *rdev)
 {
 	if (rdev->dummy_page.page == NULL)
 		return;
-	dma_unmap_page(&rdev->pdev->dev, rdev->dummy_page.addr, PAGE_SIZE,
+	dma_unmap_page(rdev->dev, rdev->dummy_page.addr, PAGE_SIZE,
 		       DMA_BIDIRECTIONAL);
 	__free_page(rdev->dummy_page.page);
 	rdev->dummy_page.page = NULL;
@@ -1277,17 +1283,19 @@ static const struct vga_switcheroo_client_ops radeon_switcheroo_ops = {
  */
 int radeon_device_init(struct radeon_device *rdev,
 		       struct drm_device *ddev,
-		       struct pci_dev *pdev,
 		       uint32_t flags)
 {
 	int r, i;
 	int dma_bits;
 	bool runtime = false;
+#ifdef CONFIG_PCI
+	struct pci_device *pdev = to_pci_dev(ddev->dev);
+	rdev->pdev = pdev;
+#endif
 
 	rdev->shutdown = false;
-	rdev->dev = &pdev->dev;
+	rdev->dev = ddev->dev;
 	rdev->ddev = ddev;
-	rdev->pdev = pdev;
 	rdev->flags = flags;
 	rdev->family = flags & RADEON_FAMILY_MASK;
 	rdev->is_atom_bios = false;
@@ -1299,11 +1307,14 @@ int radeon_device_init(struct radeon_device *rdev,
 		rdev->ring[i].idx = i;
 	}
 	rdev->fence_context = dma_fence_context_alloc(RADEON_NUM_RINGS);
-
+#ifdef CONFIG_PCI
 	DRM_INFO("initializing kernel modesetting (%s 0x%04X:0x%04X 0x%04X:0x%04X 0x%02X).\n",
 		 radeon_family_name[rdev->family], pdev->vendor, pdev->device,
 		 pdev->subsystem_vendor, pdev->subsystem_device, pdev->revision);
-
+#else
+	DRM_INFO("initializing kernel modesetting (%s).\n",
+		 radeon_family_name[rdev->family]);
+#endif
 	/* mutex initialization are all done here so we
 	 * can recall function without having locking issues */
 	mutex_init(&rdev->ring_lock);
@@ -1372,7 +1383,7 @@ int radeon_device_init(struct radeon_device *rdev,
 		dma_bits = 32;
 #endif
 
-	r = dma_set_mask_and_coherent(&rdev->pdev->dev, DMA_BIT_MASK(dma_bits));
+	r = dma_set_mask_and_coherent(rdev->dev, DMA_BIT_MASK(dma_bits));
 	if (r) {
 		pr_warn("radeon: No suitable DMA available\n");
 		return r;
@@ -1393,13 +1404,19 @@ int radeon_device_init(struct radeon_device *rdev,
 	spin_lock_init(&rdev->rcu_idx_lock);
 	spin_lock_init(&rdev->didt_idx_lock);
 	spin_lock_init(&rdev->end_idx_lock);
+#ifdef CONFIG_PCI
 	if (rdev->family >= CHIP_BONAIRE) {
-		rdev->rmmio_base = pci_resource_start(rdev->pdev, 5);
-		rdev->rmmio_size = pci_resource_len(rdev->pdev, 5);
+		rdev->rmmio_base = pci_resource_start(pdev, 5);
+		rdev->rmmio_size = pci_resource_len(pdev, 5);
 	} else {
-		rdev->rmmio_base = pci_resource_start(rdev->pdev, 2);
-		rdev->rmmio_size = pci_resource_len(rdev->pdev, 2);
+		rdev->rmmio_base = pci_resource_start(pdev, 2);
+		rdev->rmmio_size = pci_resource_len(pdev, 2);
 	}
+#endif
+	//XXX HACK TEMP
+	rdev->rmmio_base = 0x0c200000;
+	rdev->rmmio_size = 0x80000;
+
 	rdev->rmmio = ioremap(rdev->rmmio_base, rdev->rmmio_size);
 	if (rdev->rmmio == NULL)
 		return -ENOMEM;
@@ -1408,11 +1425,12 @@ int radeon_device_init(struct radeon_device *rdev,
 	if (rdev->family >= CHIP_BONAIRE)
 		radeon_doorbell_init(rdev);
 
+#ifdef CONFIG_PCI
 	/* io port mapping */
 	for (i = 0; i < DEVICE_COUNT_RESOURCE; i++) {
-		if (pci_resource_flags(rdev->pdev, i) & IORESOURCE_IO) {
-			rdev->rio_mem_size = pci_resource_len(rdev->pdev, i);
-			rdev->rio_mem = pci_iomap(rdev->pdev, i, rdev->rio_mem_size);
+		if (pci_resource_flags(pdev, i) & IORESOURCE_IO) {
+			rdev->rio_mem_size = pci_resource_len(pdev, i);
+			rdev->rio_mem = pci_iomap(pdev, i, rdev->rio_mem_size);
 			break;
 		}
 	}
@@ -1425,16 +1443,16 @@ int radeon_device_init(struct radeon_device *rdev,
 	/* if we have > 1 VGA cards, then disable the radeon VGA resources */
 	/* this will fail for cards that aren't VGA class devices, just
 	 * ignore it */
-	vga_client_register(rdev->pdev, radeon_vga_set_decode);
+	vga_client_register(pdev, radeon_vga_set_decode);
 
 	if (rdev->flags & RADEON_IS_PX)
 		runtime = true;
-	if (!pci_is_thunderbolt_attached(rdev->pdev))
-		vga_switcheroo_register_client(rdev->pdev,
+	if (!pci_is_thunderbolt_attached(pdev))
+		vga_switcheroo_register_client(pdev,
 					       &radeon_switcheroo_ops, runtime);
 	if (runtime)
 		vga_switcheroo_init_domain_pm_ops(rdev->dev, &rdev->vga_pm_domain);
-
+#endif // CONFIG_PCI
 	r = radeon_init(rdev);
 	if (r)
 		goto failed;
@@ -1519,6 +1537,7 @@ void radeon_device_fini(struct radeon_device *rdev)
 	radeon_bo_evict_vram(rdev);
 	radeon_audio_component_fini(rdev);
 	radeon_fini(rdev);
+#ifdef CONFIG_PCI
 	if (!pci_is_thunderbolt_attached(rdev->pdev))
 		vga_switcheroo_unregister_client(rdev->pdev);
 	if (rdev->flags & RADEON_IS_PX)
@@ -1526,6 +1545,7 @@ void radeon_device_fini(struct radeon_device *rdev)
 	vga_client_unregister(rdev->pdev);
 	if (rdev->rio_mem)
 		pci_iounmap(rdev->pdev, rdev->rio_mem);
+#endif // CONFIG_PCI
 	rdev->rio_mem = NULL;
 	iounmap(rdev->rmmio);
 	rdev->rmmio = NULL;

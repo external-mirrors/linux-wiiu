@@ -1496,7 +1496,7 @@ int radeon_pm_init(struct radeon_device *rdev)
 {
 	struct radeon_dpm_quirk *p = radeon_dpm_quirk_list;
 	bool disable_dpm = false;
-
+#ifdef CONFIG_PCI
 	/* Apply dpm quirks */
 	while (p && p->chip_device != 0) {
 		if (rdev->pdev->vendor == p->chip_vendor &&
@@ -1508,7 +1508,7 @@ int radeon_pm_init(struct radeon_device *rdev)
 		}
 		++p;
 	}
-
+#endif // CONFIG_PCI
 	/* enable dpm on rv6xx+ */
 	switch (rdev->family) {
 	case CHIP_RV610:

@@ -966,11 +966,13 @@ static void radeon_legacy_tmds_ext_mode_set(struct drm_encoder *encoder,
 
 		/* XXX: these are oem specific */
 		if (ASIC_IS_R300(rdev)) {
+#ifdef CONFIG_PCI
 			if ((rdev->pdev->device == 0x4850) &&
 			    (rdev->pdev->subsystem_vendor == 0x1028) &&
 			    (rdev->pdev->subsystem_device == 0x2001)) /* Dell Inspiron 8600 */
 				fp2_gen_cntl |= R300_FP2_DVO_CLOCK_MODE_SINGLE;
 			else
+#endif // CONFIG_PCI
 				fp2_gen_cntl |= RADEON_FP2_PAD_FLOP_EN | R300_FP2_DVO_CLOCK_MODE_SINGLE;
 
 			/*if (mode->clock > 165000)

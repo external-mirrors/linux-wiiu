@@ -195,6 +195,7 @@ void radeon_atom_backlight_init(struct radeon_encoder *radeon_encoder,
 	struct radeon_encoder_atom_dig *dig;
 	char bl_name[16];
 
+#ifdef CONFIG_PCI
 	/* Mac laptops with multiple GPUs use the gmux driver for backlight
 	 * so don't register a backlight device
 	 */
@@ -202,6 +203,7 @@ void radeon_atom_backlight_init(struct radeon_encoder *radeon_encoder,
 	    (rdev->pdev->device == 0x6741) &&
 	    !dmi_match(DMI_PRODUCT_NAME, "iMac12,1"))
 		return;
+#endif
 
 	if (!radeon_encoder->enc_priv)
 		return;
@@ -1997,6 +1999,7 @@ atombios_apply_encoder_quirks(struct drm_encoder *encoder,
 	struct radeon_encoder *radeon_encoder = to_radeon_encoder(encoder);
 	struct radeon_crtc *radeon_crtc = to_radeon_crtc(encoder->crtc);
 
+#ifdef CONFIG_PCI
 	/* Funky macbooks */
 	if ((rdev->pdev->device == 0x71C5) &&
 	    (rdev->pdev->subsystem_vendor == 0x106b) &&
@@ -2010,6 +2013,7 @@ atombios_apply_encoder_quirks(struct drm_encoder *encoder,
 			WREG32(AVIVO_LVTMA_BIT_DEPTH_CONTROL, lvtma_bit_depth_control);
 		}
 	}
+#endif
 
 	/* set scaler clears this on some chips */
 	if (ASIC_IS_AVIVO(rdev) &&
