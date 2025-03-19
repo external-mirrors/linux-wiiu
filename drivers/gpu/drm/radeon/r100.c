@@ -4138,8 +4138,14 @@ uint32_t r100_mm_rreg_slow(struct radeon_device *rdev, uint32_t reg)
 	uint32_t ret;
 
 	spin_lock_irqsave(&rdev->mmio_idx_lock, flags);
+	// HACK
+#ifdef CONFIG_WIIU
+	writel_be(reg, ((void __iomem *)rdev->rmmio) + RADEON_MM_INDEX);
+	ret = readl_be(((void __iomem *)rdev->rmmio) + RADEON_MM_DATA);
+#else
 	writel(reg, ((void __iomem *)rdev->rmmio) + RADEON_MM_INDEX);
 	ret = readl(((void __iomem *)rdev->rmmio) + RADEON_MM_DATA);
+#endif	
 	spin_unlock_irqrestore(&rdev->mmio_idx_lock, flags);
 	return ret;
 }
@@ -4149,8 +4155,14 @@ void r100_mm_wreg_slow(struct radeon_device *rdev, uint32_t reg, uint32_t v)
 	unsigned long flags;
 
 	spin_lock_irqsave(&rdev->mmio_idx_lock, flags);
+	// HACK
+#ifdef CONFIG_WIIU
+	writel_be(reg, ((void __iomem *)rdev->rmmio) + RADEON_MM_INDEX);
+	writel_be(v, ((void __iomem *)rdev->rmmio) + RADEON_MM_DATA);
+#else
 	writel(reg, ((void __iomem *)rdev->rmmio) + RADEON_MM_INDEX);
 	writel(v, ((void __iomem *)rdev->rmmio) + RADEON_MM_DATA);
+#endif
 	spin_unlock_irqrestore(&rdev->mmio_idx_lock, flags);
 }
 

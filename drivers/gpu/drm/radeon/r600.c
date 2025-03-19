@@ -1415,7 +1415,7 @@ static void r600_vram_gtt_location(struct radeon_device *rdev, struct radeon_mc 
 			mc->vram_start = mc->gtt_end + 1;
 		}
 		mc->vram_end = mc->vram_start + mc->mc_vram_size - 1;
-		dev_info(rdev->dev, "VRAM: %lluM 0x%08llX - 0x%08llX (%lluM used)\n",
+		dev_info(rdev->dev, "VRAM: %lluM 0x%08llX - 0x%08llX (%lluM used) (From r600_vram_gtt)\n",
 				mc->mc_vram_size >> 20, mc->vram_start,
 				mc->vram_end, mc->real_vram_size >> 20);
 	} else {
@@ -1424,6 +1424,9 @@ static void r600_vram_gtt_location(struct radeon_device *rdev, struct radeon_mc 
 			base = RREG32(MC_VM_FB_LOCATION) & 0xFFFF;
 			base <<= 24;
 		}
+		#ifdef CONFIG_WIIU
+		base = 0x88000000;
+		#endif
 		radeon_vram_location(rdev, &rdev->mc, base);
 		rdev->mc.gtt_base_align = 0;
 		radeon_gtt_location(rdev, mc);
@@ -1470,9 +1473,18 @@ static int r600_mc_init(struct radeon_device *rdev)
 	rdev->mc.aper_base = pci_resource_start(rdev->pdev, 0);
 	rdev->mc.aper_size = pci_resource_len(rdev->pdev, 0);
 #endif
+	// We probably need to fake some VRAM here for the Radeon driver - Loganius.
 	/* Setup GPU memory space */
+	// XXX even hackier
+#ifdef CONFIG_WIIU
+	rdev->mc.aper_base = 0x88000000;
+	rdev->mc.aper_size = 0x8000000;
+	rdev->mc.mc_vram_size = 0x8000000;
+	rdev->mc.real_vram_size = 0x8000000;
+#else
 	rdev->mc.mc_vram_size = RREG32(CONFIG_MEMSIZE);
 	rdev->mc.real_vram_size = RREG32(CONFIG_MEMSIZE);
+#endif
 	rdev->mc.visible_vram_size = rdev->mc.aper_size;
 	r600_vram_gtt_location(rdev, &rdev->mc);
 
@@ -3115,8 +3127,10 @@ static int r600_startup(struct radeon_device *rdev)
 	struct radeon_ring *ring;
 	int r;
 
+#ifdef CONFIG_PCI
 	/* enable pcie gen2 link */
 	r600_pcie_gen2_enable(rdev);
+#endif
 
 	/* scratch needs to be initialized before MC */
 	r = r600_vram_scratch_init(rdev);

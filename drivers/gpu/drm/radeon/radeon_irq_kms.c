@@ -28,6 +28,7 @@
 
 #include <linux/pci.h>
 #include <linux/pm_runtime.h>
+#include <linux/platform_device.h>
 
 #include <drm/drm_device.h>
 #include <drm/drm_drv.h>
@@ -324,6 +325,7 @@ static bool radeon_msi_ok(struct radeon_device *rdev) {
 int radeon_irq_kms_init(struct radeon_device *rdev)
 {
 	int r = 0;
+	struct platform_device *platdev = to_platform_device(rdev->dev);
 
 	spin_lock_init(&rdev->irq.lock);
 
@@ -354,7 +356,8 @@ int radeon_irq_kms_init(struct radeon_device *rdev)
 
 	rdev->irq.installed = true;
 	// XXX temp hack
-	r = radeon_irq_install(rdev, 1);//rdev->pdev->irq);
+	// Ideally what we should do is get it from OF/the device tree (somehow) -Loganius.
+	r = radeon_irq_install(rdev, platform_get_irq(platdev, 0));//rdev->pdev->irq);
 	if (r) {
 		rdev->irq.installed = false;
 		flush_delayed_work(&rdev->hotplug_work);

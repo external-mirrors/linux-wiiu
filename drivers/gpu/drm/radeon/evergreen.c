@@ -5015,10 +5015,12 @@ static int evergreen_startup(struct radeon_device *rdev)
 	struct radeon_ring *ring;
 	int r;
 
+#ifdef CONFIG_PCI
 	/* enable pcie gen2 link */
-	//evergreen_pcie_gen2_enable(rdev);
+	evergreen_pcie_gen2_enable(rdev);
 	/* enable aspm */
-	//evergreen_program_aspm(rdev);
+	evergreen_program_aspm(rdev);
+#endif
 
 	/* scratch needs to be initialized before MC */
 	r = r600_vram_scratch_init(rdev);

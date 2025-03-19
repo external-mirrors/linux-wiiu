@@ -5657,7 +5657,9 @@ int ci_dpm_init(struct radeon_device *rdev)
 	u8 frev, crev;
 	struct ci_power_info *pi;
 	enum pci_bus_speed speed_cap = PCI_SPEED_UNKNOWN;
-	//struct pci_dev *root = rdev->pdev->bus->self;
+#ifdef CONFIG_PCI
+	struct pci_dev *root = rdev->pdev->bus->self;
+#endif
 	int ret;
 
 	pi = kzalloc(sizeof(struct ci_power_info), GFP_KERNEL);

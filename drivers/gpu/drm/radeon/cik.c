@@ -8290,10 +8290,12 @@ static int cik_startup(struct radeon_device *rdev)
 	u32 nop;
 	int r;
 
+#ifdef CONFIG_PCI
 	/* enable pcie gen2/3 link */
-	//cik_pcie_gen3_enable(rdev);
+	cik_pcie_gen3_enable(rdev);
 	/* enable aspm */
-	//cik_program_aspm(rdev);
+	cik_program_aspm(rdev);
+#endif
 
 	/* scratch needs to be initialized before MC */
 	r = r600_vram_scratch_init(rdev);

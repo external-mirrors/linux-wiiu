@@ -43,6 +43,12 @@
 			reg = <0x10000000 0x00400000>; /* 8 MiB (512K*7 HCDs+512K spare) */
 		};
 
+		/* Used to emulate VRAM for the Radeon driver. */
+		fake_vram: framebuffer@88000000 {
+			no-map;
+			reg = <0x88000000 0x8000000>;
+		};
+
 		/* linux-loader's framebuffer - make sure we don't use it as system memory! */
 		bootloader: framebuffer@14000000 {
 			reg = <0x17500000 0x580000>;
@@ -143,7 +149,7 @@
 		latte_gpu: gpu@c200000 {
 			compatible = "nintendo,latte-gpu7";
 			reg = <0x0c200000 0x80000>;
-			interrupts = <2>;
+			interrupts = <23>;
 			interrupt-parent = <&espresso_pic>;
 		};
 

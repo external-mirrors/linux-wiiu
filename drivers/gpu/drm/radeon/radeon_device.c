@@ -694,6 +694,7 @@ bool radeon_card_posted(struct radeon_device *rdev)
 	} else if (ASIC_IS_AVIVO(rdev)) {
 		reg = RREG32(AVIVO_D1CRTC_CONTROL) |
 		      RREG32(AVIVO_D2CRTC_CONTROL);
+		printk("%s: CRTC value: %x\n", __func__, reg);
 		if (reg & AVIVO_CRTC_EN) {
 			return true;
 		}
@@ -1372,7 +1373,11 @@ int radeon_device_init(struct radeon_device *rdev,
 	 * AGP - generally dma32 is safest
 	 * PCI - dma32 for legacy pci gart, 40 bits on newer asics
 	 */
+#ifdef CONFIG_WIIU
+	dma_bits = 32; // Is this required? - Loganius.
+#else
 	dma_bits = 40;
+#endif
 	if (rdev->flags & RADEON_IS_AGP)
 		dma_bits = 32;
 	if ((rdev->flags & RADEON_IS_PCI) &&
@@ -1414,8 +1419,10 @@ int radeon_device_init(struct radeon_device *rdev,
 	}
 #endif
 	//XXX HACK TEMP
+#ifdef CONFIG_WIIU
 	rdev->rmmio_base = 0x0c200000;
 	rdev->rmmio_size = 0x80000;
+#endif
 
 	rdev->rmmio = ioremap(rdev->rmmio_base, rdev->rmmio_size);
 	if (rdev->rmmio == NULL)

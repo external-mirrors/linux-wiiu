@@ -29,6 +29,7 @@
 #include <linux/acpi.h>
 #include <linux/pci.h>
 #include <linux/slab.h>
+#include <linux/fs.h>
 
 #include <drm/drm_device.h>
 
@@ -146,6 +147,33 @@ free_bios:
 	kfree(rdev->bios);
 #endif // CONFIG_PCI
 	return false;
+}
+
+static bool radeon_read_bios_from_file(struct radeon_device *rdev, const char* filename)
+{
+	struct file* romfile = filp_open(filename, O_RDONLY, 0);
+	struct inode *inode;
+	struct address_space *mapping;
+	size_t size;
+	loff_t pos = 0;
+	bool r = false;
+	if (!romfile) {
+		return false;
+	}
+	// Code stolen from zram_dev. -Loganius
+	mapping = romfile->f_mapping;
+	inode = mapping->host;
+	size = i_size_read(inode);
+	rdev->bios = kzalloc(size, GFP_KERNEL);
+	if (!rdev->bios) {
+		goto out;
+	}
+	if (kernel_read(romfile, rdev->bios, size, &pos) == size) {
+		r = true;
+	}
+out:
+	filp_close(romfile, NULL);
+	return r;
 }
 
 #ifdef CONFIG_ACPI
@@ -704,6 +732,9 @@ bool radeon_get_bios(struct radeon_device *rdev)
 		r = radeon_read_disabled_bios(rdev);
 	if (!r)
 		r = radeon_read_platform_bios(rdev);
+	// HACK
+	if (!r)
+		r = radeon_read_bios_from_file(rdev, "/lib/firmware/radeon/r600bios.bin");
 	if (!r || rdev->bios == NULL) {
 		DRM_ERROR("Unable to locate a BIOS ROM\n");
 		rdev->bios = NULL;
