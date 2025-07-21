@@ -105,9 +105,22 @@
 			interrupt-controller;
 		};
 
-		latte_dsp: dsp@c005000 {
-			compatible = "nintendo,latte-dsp";
+		espresso_dsp: dsp@c005000 {
+			compatible = "nintendo,latte-dsp",
+					"nintendo,hollywood-dsp",
+					"nintendo,flipper-dsp";
 			reg = <0x0c005000 0x200>;
+			interrupts = <6>;
+			interrupt-parent = <&espresso_pic>;
+		};
+
+		latte_audio@c006c00 {
+			compatible = "nintendo,latte-dsp",
+					"nintendo,hollywood-ai",
+					"nintendo,flipper-ai";
+			reg = <0x0d006c00 0x20>;
+			interrupts = <6>;
+			interrupt-parent = <&espresso_pic>;
 		};
 
 		ehci_0: usb@d040000 {
