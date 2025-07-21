@@ -110,7 +110,6 @@ static void
 r600fb_primary_plane_helper_atomic_update(struct drm_plane *plane,
 					  struct drm_atomic_state *state)
 {
-	struct drm_gem_dma_object *gem;
 	struct r600fb_device *rdev = r600fb_device_of_dev(plane->dev);
 	struct drm_plane_state *plane_state = drm_atomic_get_new_plane_state(state, plane);
 	struct drm_plane_state *old_plane_state = drm_atomic_get_old_plane_state(state, plane);
@@ -126,16 +125,9 @@ r600fb_primary_plane_helper_atomic_update(struct drm_plane *plane,
 	writereg(D1 + DGRPH_PRIMARY_SURFACE_ADDRESS, drm_fb_dma_get_gem_addr(plane_state->fb, plane_state, 0));
 }
 
-static void
-r600fb_primary_plane_helper_atomic_disable(struct drm_plane *plane,
-					   struct drm_atomic_state *state)
-{
-}
-
 static const struct drm_plane_helper_funcs r600fb_primary_plane_helper_funcs = {
 	.atomic_check = drm_plane_helper_atomic_check,
 	.atomic_update = r600fb_primary_plane_helper_atomic_update,
-	//.atomic_disable = r600fb_primary_plane_helper_atomic_disable,
 };
 
 static const struct drm_plane_funcs r600fb_primary_plane_funcs = {
