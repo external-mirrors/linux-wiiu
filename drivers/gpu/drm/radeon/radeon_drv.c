@@ -633,7 +633,7 @@ module_exit(radeon_module_exit);
 static int radeon_platform_probe(struct platform_device *pdev)
 {
 	struct drm_device *dev;
-	unsigned long load_flags = 0;
+	unsigned long load_flags = CHIP_RV770; // TODO get from dt
 	int ret;
 
 	// TODO SI/CIK support

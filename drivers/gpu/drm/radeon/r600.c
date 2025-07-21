@@ -1121,6 +1121,7 @@ int r600_pcie_gart_init(struct radeon_device *rdev)
 	r = radeon_gart_init(rdev);
 	if (r)
 		return r;
+	drm_err(rdev->ddev, "%s gart common ok", __func__);
 	rdev->gart.table_size = rdev->gart.num_gpu_pages * 8;
 	return radeon_gart_table_vram_alloc(rdev);
 }
@@ -1522,31 +1523,40 @@ static int r600_mc_init(struct radeon_device *rdev)
 int r600_vram_scratch_init(struct radeon_device *rdev)
 {
 	int r;
+	drm_dbg(rdev->ddev, "entry");
 
 	if (rdev->vram_scratch.robj == NULL) {
 		r = radeon_bo_create(rdev, RADEON_GPU_PAGE_SIZE,
 				     PAGE_SIZE, true, RADEON_GEM_DOMAIN_VRAM,
 				     0, NULL, NULL, &rdev->vram_scratch.robj);
+		drm_dbg(rdev->ddev, "scatch bo allocated %d", r);
 		if (r) {
 			return r;
 		}
 	}
 
 	r = radeon_bo_reserve(rdev->vram_scratch.robj, false);
+	drm_dbg(rdev->ddev, "scatch bo reserved %d", r);
+	msleep(500);
 	if (unlikely(r != 0))
 		return r;
 	r = radeon_bo_pin(rdev->vram_scratch.robj,
 			  RADEON_GEM_DOMAIN_VRAM, &rdev->vram_scratch.gpu_addr);
+	drm_dbg(rdev->ddev, "scatch bo pinned %d", r);
+	msleep(500);
 	if (r) {
 		radeon_bo_unreserve(rdev->vram_scratch.robj);
 		return r;
 	}
 	r = radeon_bo_kmap(rdev->vram_scratch.robj,
 				(void **)&rdev->vram_scratch.ptr);
+	drm_dbg(rdev->ddev, "scatch bo kmapped %d", r);
+	msleep(500);
 	if (r)
 		radeon_bo_unpin(rdev->vram_scratch.robj);
 	radeon_bo_unreserve(rdev->vram_scratch.robj);
-
+	drm_dbg(rdev->ddev, "scatch bo unreserved %d", r);
+	msleep(500);
 	return r;
 }
 
@@ -4530,7 +4540,7 @@ static void r600_pcie_gen2_enable(struct radeon_device *rdev)
 		(rdev->pdev->bus->max_bus_speed != PCIE_SPEED_8_0GT))
 		return;
 #endif // CONFIG_PCI
-	
+
 	speed_cntl = RREG32_PCIE_PORT(PCIE_LC_SPEED_CNTL);
 	if (speed_cntl & LC_CURRENT_DATA_RATE) {
 		DRM_INFO("PCIE gen 2 link speeds already enabled\n");

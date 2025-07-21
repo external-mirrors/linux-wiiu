@@ -119,11 +119,6 @@ int radeon_driver_load_kms(struct drm_device *dev, unsigned long flags)
 	rdev->hose = pdev->sysdata;
 #endif
 
-	// Apparently platform devices are always called with flags = 0.
-#ifdef CONFIG_WIIU
-	flags = CHIP_RV630;
-#endif
-
 #ifdef CONFIG_PCI
 	if (pci_find_capability(pdev, PCI_CAP_ID_AGP))
 		rdev->agp = radeon_agp_head_init(dev);

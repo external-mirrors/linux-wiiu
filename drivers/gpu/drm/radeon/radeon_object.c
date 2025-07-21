@@ -137,7 +137,8 @@ int radeon_bo_create(struct radeon_device *rdev,
 	enum ttm_bo_type type;
 	unsigned long page_align = roundup(byte_align, PAGE_SIZE) >> PAGE_SHIFT;
 	int r;
-
+	drm_dbg(rdev->ddev, "-> %s", __func__);
+	msleep(100);
 	size = ALIGN(size, PAGE_SIZE);
 
 	if (kernel) {
@@ -198,14 +199,19 @@ int radeon_bo_create(struct radeon_device *rdev,
 	if (!drm_arch_can_wc_memory())
 		bo->flags &= ~RADEON_GEM_GTT_WC;
 #endif
-
+drm_dbg(rdev->ddev, "%s abt to place", __func__);
+msleep(100);
 	radeon_ttm_placement_from_domain(bo, domain);
+	drm_dbg(rdev->ddev, "%s place ok", __func__);
+	msleep(100);
 	/* Kernel allocation are uninterruptible */
 	down_read(&rdev->pm.mclk_lock);
 	r = ttm_bo_init_validate(&rdev->mman.bdev, &bo->tbo, type,
 				 &bo->placement, page_align, !kernel, sg, resv,
 				 &radeon_ttm_bo_destroy);
 	up_read(&rdev->pm.mclk_lock);
+	drm_dbg(rdev->ddev, "%s validated ok", __func__);
+	msleep(100);
 	if (unlikely(r != 0)) {
 		return r;
 	}

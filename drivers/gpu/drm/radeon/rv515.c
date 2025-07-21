@@ -351,54 +351,63 @@ void rv515_mc_resume(struct radeon_device *rdev, struct rv515_mc_save *save)
 {
 	u32 tmp, frame_count;
 	int i, j;
-
+	drm_dbg(rdev->ddev, "->"); msleep(100);
 	/* update crtc base addresses */
 	for (i = 0; i < rdev->num_crtc; i++) {
 		if (rdev->family >= CHIP_RV770) {
 			if (i == 0) {
+				drm_dbg(rdev->ddev, "D1GRPH HIGH -> %llx", rdev->mc.vram_start); msleep(100);
 				WREG32(R700_D1GRPH_PRIMARY_SURFACE_ADDRESS_HIGH,
 				       upper_32_bits(rdev->mc.vram_start));
 				WREG32(R700_D1GRPH_SECONDARY_SURFACE_ADDRESS_HIGH,
 				       upper_32_bits(rdev->mc.vram_start));
 			} else {
+				drm_dbg(rdev->ddev, "D2GRPH HIGH -> %llx", rdev->mc.vram_start); msleep(100);
 				WREG32(R700_D2GRPH_PRIMARY_SURFACE_ADDRESS_HIGH,
 				       upper_32_bits(rdev->mc.vram_start));
 				WREG32(R700_D2GRPH_SECONDARY_SURFACE_ADDRESS_HIGH,
 				       upper_32_bits(rdev->mc.vram_start));
 			}
 		}
+		drm_dbg(rdev->ddev, "D%dGRPH -> %llx", i, rdev->mc.vram_start); msleep(100);
 		WREG32(R_006110_D1GRPH_PRIMARY_SURFACE_ADDRESS + crtc_offsets[i],
 		       (u32)rdev->mc.vram_start);
 		WREG32(R_006118_D1GRPH_SECONDARY_SURFACE_ADDRESS + crtc_offsets[i],
 		       (u32)rdev->mc.vram_start);
 	}
-	WREG32(R_000310_VGA_MEMORY_BASE_ADDRESS, (u32)rdev->mc.vram_start);
+	drm_dbg(rdev->ddev, "VGA MEMORY -> %llx", rdev->mc.vram_start); msleep(100);
+	// WREG32(R_000310_VGA_MEMORY_BASE_ADDRESS, (u32)rdev->mc.vram_start);
 
 	/* unlock regs and wait for update */
 	for (i = 0; i < rdev->num_crtc; i++) {
 		if (save->crtc_enabled[i]) {
 			tmp = RREG32(AVIVO_D1MODE_MASTER_UPDATE_MODE + crtc_offsets[i]);
+			drm_dbg(rdev->ddev, "MASTER UPDATE = %x", tmp); msleep(100);
 			if ((tmp & 0x7) != 3) {
 				tmp &= ~0x7;
 				tmp |= 0x3;
 				WREG32(AVIVO_D1MODE_MASTER_UPDATE_MODE + crtc_offsets[i], tmp);
 			}
 			tmp = RREG32(AVIVO_D1GRPH_UPDATE + crtc_offsets[i]);
+			drm_dbg(rdev->ddev, "UPDATE = %x", tmp); msleep(100);
 			if (tmp & AVIVO_D1GRPH_UPDATE_LOCK) {
 				tmp &= ~AVIVO_D1GRPH_UPDATE_LOCK;
 				WREG32(AVIVO_D1GRPH_UPDATE + crtc_offsets[i], tmp);
 			}
 			tmp = RREG32(AVIVO_D1MODE_MASTER_UPDATE_LOCK + crtc_offsets[i]);
+			drm_dbg(rdev->ddev, "UPDATE LOCK = %x", tmp); msleep(100);
 			if (tmp & 1) {
 				tmp &= ~1;
 				WREG32(AVIVO_D1MODE_MASTER_UPDATE_LOCK + crtc_offsets[i], tmp);
 			}
+			drm_dbg(rdev->ddev, "waiting....."); msleep(100);
 			for (j = 0; j < rdev->usec_timeout; j++) {
 				tmp = RREG32(AVIVO_D1GRPH_UPDATE + crtc_offsets[i]);
 				if ((tmp & AVIVO_D1GRPH_SURFACE_UPDATE_PENDING) == 0)
 					break;
 				udelay(1);
 			}
+			drm_dbg(rdev->ddev, "ok"); msleep(100);
 		}
 	}
 
@@ -408,20 +417,24 @@ void rv515_mc_resume(struct radeon_device *rdev, struct rv515_mc_save *save)
 			tmp = RREG32(R700_MC_CITF_CNTL);
 		else
 			tmp = RREG32(R600_CITF_CNTL);
+		drm_dbg(rdev->ddev, "CITF %x", tmp); msleep(100);
 		tmp &= ~R600_BLACKOUT_MASK;
 		if (rdev->family >= CHIP_RV770)
 			WREG32(R700_MC_CITF_CNTL, tmp);
 		else
 			WREG32(R600_CITF_CNTL, tmp);
+		drm_dbg(rdev->ddev, "BIF en...."); msleep(100);
 		/* allow CPU access */
 		WREG32(R600_BIF_FB_EN, R600_FB_READ_EN | R600_FB_WRITE_EN);
 	}
-
+	drm_dbg(rdev->ddev, "ok"); msleep(100);
 	for (i = 0; i < rdev->num_crtc; i++) {
 		if (save->crtc_enabled[i]) {
 			tmp = RREG32(AVIVO_D1CRTC_CONTROL + crtc_offsets[i]);
+			drm_dbg(rdev->ddev, "CONTROL = %x", tmp); msleep(100);
 			tmp &= ~AVIVO_CRTC_DISP_READ_REQUEST_DISABLE;
 			WREG32(AVIVO_D1CRTC_CONTROL + crtc_offsets[i], tmp);
+			drm_dbg(rdev->ddev, "CONTROL -> %x", tmp); msleep(100);
 			/* wait for the next frame */
 			frame_count = radeon_get_vblank_counter(rdev, i);
 			for (j = 0; j < rdev->usec_timeout; j++) {
@@ -429,12 +442,15 @@ void rv515_mc_resume(struct radeon_device *rdev, struct rv515_mc_save *save)
 					break;
 				udelay(1);
 			}
+			drm_dbg(rdev->ddev, "ok"); msleep(100);
 		}
 	}
 	/* Unlock vga access */
-	WREG32(R_000328_VGA_HDP_CONTROL, save->vga_hdp_control);
-	mdelay(1);
-	WREG32(R_000300_VGA_RENDER_CONTROL, save->vga_render_control);
+	drm_dbg(rdev->ddev, "vga hdp...."); msleep(100);
+	// WREG32(R_000328_VGA_HDP_CONTROL, save->vga_hdp_control);
+	// mdelay(1);
+	// WREG32(R_000300_VGA_RENDER_CONTROL, save->vga_render_control);
+	drm_dbg(rdev->ddev, "all ok"); msleep(100);
 }
 
 static void rv515_mc_program(struct radeon_device *rdev)

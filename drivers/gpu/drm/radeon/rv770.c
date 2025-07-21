@@ -1009,7 +1009,7 @@ static void rv770_mc_program(struct radeon_device *rdev)
 	struct rv515_mc_save save;
 	u32 tmp;
 	int i, j;
-
+	drm_dbg(rdev->ddev, "->"); msleep(100);
 	/* Initialize HDP */
 	for (i = 0, j = 0; i < 32; i++, j += 0x18) {
 		WREG32((0x2c14 + j), 0x00000000);
@@ -1018,61 +1018,75 @@ static void rv770_mc_program(struct radeon_device *rdev)
 		WREG32((0x2c20 + j), 0x00000000);
 		WREG32((0x2c24 + j), 0x00000000);
 	}
+	drm_dbg(rdev->ddev, "hdp ok"); msleep(100);
 	/* r7xx hw bug.  Read from HDP_DEBUG1 rather
 	 * than writing to HDP_REG_COHERENCY_FLUSH_CNTL
 	 */
 	tmp = RREG32(HDP_DEBUG1);
+	drm_dbg(rdev->ddev, "dbg read ok"); msleep(100);
 
-	rv515_mc_stop(rdev, &save);
-	if (r600_mc_wait_for_idle(rdev)) {
-		dev_warn(rdev->dev, "Wait for MC idle timedout !\n");
-	}
-	/* Lockout access through VGA aperture*/
-	WREG32(VGA_HDP_CONTROL, VGA_MEMORY_DISABLE);
-	/* Update configuration */
-	if (rdev->flags & RADEON_IS_AGP) {
-		if (rdev->mc.vram_start < rdev->mc.gtt_start) {
-			/* VRAM before AGP */
-			WREG32(MC_VM_SYSTEM_APERTURE_LOW_ADDR,
-				rdev->mc.vram_start >> 12);
-			WREG32(MC_VM_SYSTEM_APERTURE_HIGH_ADDR,
-				rdev->mc.gtt_end >> 12);
-		} else {
-			/* VRAM after AGP */
-			WREG32(MC_VM_SYSTEM_APERTURE_LOW_ADDR,
-				rdev->mc.gtt_start >> 12);
-			WREG32(MC_VM_SYSTEM_APERTURE_HIGH_ADDR,
-				rdev->mc.vram_end >> 12);
-		}
-	} else {
-		WREG32(MC_VM_SYSTEM_APERTURE_LOW_ADDR,
-			rdev->mc.vram_start >> 12);
-		WREG32(MC_VM_SYSTEM_APERTURE_HIGH_ADDR,
-			rdev->mc.vram_end >> 12);
-	}
-	WREG32(MC_VM_SYSTEM_APERTURE_DEFAULT_ADDR, rdev->vram_scratch.gpu_addr >> 12);
-	tmp = ((rdev->mc.vram_end >> 24) & 0xFFFF) << 16;
-	tmp |= ((rdev->mc.vram_start >> 24) & 0xFFFF);
-	WREG32(MC_VM_FB_LOCATION, tmp);
-	WREG32(HDP_NONSURFACE_BASE, (rdev->mc.vram_start >> 8));
-	WREG32(HDP_NONSURFACE_INFO, (2 << 7));
-	WREG32(HDP_NONSURFACE_SIZE, 0x3FFFFFFF);
-	if (rdev->flags & RADEON_IS_AGP) {
-		WREG32(MC_VM_AGP_TOP, rdev->mc.gtt_end >> 16);
-		WREG32(MC_VM_AGP_BOT, rdev->mc.gtt_start >> 16);
-		WREG32(MC_VM_AGP_BASE, rdev->mc.agp_base >> 22);
-	} else {
-		WREG32(MC_VM_AGP_BASE, 0);
-		WREG32(MC_VM_AGP_TOP, 0x0FFFFFFF);
-		WREG32(MC_VM_AGP_BOT, 0x0FFFFFFF);
-	}
-	if (r600_mc_wait_for_idle(rdev)) {
-		dev_warn(rdev->dev, "Wait for MC idle timedout !\n");
-	}
-	rv515_mc_resume(rdev, &save);
+	// rv515_mc_stop(rdev, &save);
+	// drm_dbg(rdev->ddev, "mc stopped"); msleep(100);
+	// if (r600_mc_wait_for_idle(rdev)) {
+	// 	dev_warn(rdev->dev, "Wait for MC idle timedout !\n");
+	// }
+	// drm_dbg(rdev->ddev, "idle ok"); msleep(100);
+	// /* Lockout access through VGA aperture*/
+	// WREG32(VGA_HDP_CONTROL, VGA_MEMORY_DISABLE);
+	// drm_dbg(rdev->ddev, "vga disabled"); msleep(100);
+	// /* Update configuration */
+	// if (rdev->flags & RADEON_IS_AGP) {
+	// 	if (rdev->mc.vram_start < rdev->mc.gtt_start) {
+	// 		/* VRAM before AGP */
+	// 		WREG32(MC_VM_SYSTEM_APERTURE_LOW_ADDR,
+	// 			rdev->mc.vram_start >> 12);
+	// 		WREG32(MC_VM_SYSTEM_APERTURE_HIGH_ADDR,
+	// 			rdev->mc.gtt_end >> 12);
+	// 	} else {
+	// 		/* VRAM after AGP */
+	// 		WREG32(MC_VM_SYSTEM_APERTURE_LOW_ADDR,
+	// 			rdev->mc.gtt_start >> 12);
+	// 		WREG32(MC_VM_SYSTEM_APERTURE_HIGH_ADDR,
+	// 			rdev->mc.vram_end >> 12);
+	// 	}
+	// } else {
+	// 	// drm_dbg(rdev->ddev, "aper will be %llx", rdev->mc.vram_start); msleep(100);
+	// 	// WREG32(MC_VM_SYSTEM_APERTURE_LOW_ADDR,
+	// 	// 	rdev->mc.vram_start >> 12);
+	// 	// WREG32(MC_VM_SYSTEM_APERTURE_HIGH_ADDR,
+	// 	// 	rdev->mc.vram_end >> 12);
+	// 	// drm_dbg(rdev->ddev, "aperture set. scratch will be %llx", rdev->vram_scratch.gpu_addr); msleep(100);
+	// }
+	// // WREG32(MC_VM_SYSTEM_APERTURE_DEFAULT_ADDR, rdev->vram_scratch.gpu_addr >> 12);
+	// drm_dbg(rdev->ddev, "scratch set"); msleep(100);
+	// tmp = ((rdev->mc.vram_end >> 24) & 0xFFFF) << 16;
+	// tmp |= ((rdev->mc.vram_start >> 24) & 0xFFFF);
+	// drm_dbg(rdev->ddev, "fb loc will be %08x", tmp); msleep(100);
+	// // WREG32(MC_VM_FB_LOCATION, tmp);
+	// // WREG32(HDP_NONSURFACE_BASE, (rdev->mc.vram_start >> 8));
+	// // WREG32(HDP_NONSURFACE_INFO, (2 << 7));
+	// // WREG32(HDP_NONSURFACE_SIZE, 0x3FFFFFFF);
+	// drm_dbg(rdev->ddev, "hdp set"); msleep(100);
+	// if (rdev->flags & RADEON_IS_AGP) {
+	// 	WREG32(MC_VM_AGP_TOP, rdev->mc.gtt_end >> 16);
+	// 	WREG32(MC_VM_AGP_BOT, rdev->mc.gtt_start >> 16);
+	// 	WREG32(MC_VM_AGP_BASE, rdev->mc.agp_base >> 22);
+	// } else {
+	// 	WREG32(MC_VM_AGP_BASE, 0);
+	// 	WREG32(MC_VM_AGP_TOP, 0x0FFFFFFF);
+	// 	WREG32(MC_VM_AGP_BOT, 0x0FFFFFFF);
+	// 	drm_dbg(rdev->ddev, "agp set"); msleep(100);
+	// }
+	// if (r600_mc_wait_for_idle(rdev)) {
+	// 	dev_warn(rdev->dev, "Wait for MC idle timedout !\n");
+	// }
+	// drm_dbg(rdev->ddev, "ready to start MC..."); msleep(100);
+	// rv515_mc_resume(rdev, &save);
+	drm_dbg(rdev->ddev, "mc started!"); msleep(100);
 	/* we need to own VRAM, so turn off the VGA renderer here
 	 * to stop it overwriting our objects */
 	rv515_vga_render_disable(rdev);
+	drm_dbg(rdev->ddev, "vga disabled"); msleep(100);
 }
 
 
@@ -1635,7 +1649,7 @@ void r700_vram_gtt_location(struct radeon_device *rdev, struct radeon_mc *mc)
 				mc->mc_vram_size >> 20, mc->vram_start,
 				mc->vram_end, mc->real_vram_size >> 20);
 	} else {
-		radeon_vram_location(rdev, &rdev->mc, 0);
+		radeon_vram_location(rdev, &rdev->mc, /* HACK */ 0x88000000);
 		rdev->mc.gtt_base_align = 0;
 		radeon_gtt_location(rdev, mc);
 	}
@@ -1675,13 +1689,22 @@ static int rv770_mc_init(struct radeon_device *rdev)
 	rdev->mc.vram_width = numchan * chansize;
 	/* Could aper size report 0 ? */
 	// XXX HACK
-#ifdef CONFIG_PCI
-	rdev->mc.aper_base = pci_resource_start(rdev->pdev, 0);
-	rdev->mc.aper_size = pci_resource_len(rdev->pdev, 0);
-#endif
+	#ifdef CONFIG_PCI
+		rdev->mc.aper_base = pci_resource_start(rdev->pdev, 0);
+		rdev->mc.aper_size = pci_resource_len(rdev->pdev, 0);
+	#endif
+	// We probably need to fake some VRAM here for the Radeon driver - Loganius.
 	/* Setup GPU memory space */
-	rdev->mc.mc_vram_size = RREG32(CONFIG_MEMSIZE);
-	rdev->mc.real_vram_size = RREG32(CONFIG_MEMSIZE);
+	// XXX even hackier
+	#ifdef CONFIG_WIIU
+		rdev->mc.aper_base      = 0x88000000;
+		rdev->mc.aper_size      = 0x08000000;
+		rdev->mc.mc_vram_size   = 0x08000000;
+		rdev->mc.real_vram_size = 0x08000000;
+	#else
+		rdev->mc.mc_vram_size = RREG32(CONFIG_MEMSIZE);
+		rdev->mc.real_vram_size = RREG32(CONFIG_MEMSIZE);
+	#endif
 	rdev->mc.visible_vram_size = rdev->mc.aper_size;
 	r700_vram_gtt_location(rdev, &rdev->mc);
 	radeon_update_bandwidth_info(rdev);
@@ -1760,97 +1783,136 @@ static int rv770_startup(struct radeon_device *rdev)
 {
 	struct radeon_ring *ring;
 	int r;
-
+	drm_err(rdev->ddev, "hello from %s", __func__);
+#ifdef CONFIG_PCI
 	/* enable pcie gen2 link */
 	rv770_pcie_gen2_enable(rdev);
-
+#endif
 	/* scratch needs to be initialized before MC */
 	r = r600_vram_scratch_init(rdev);
 	if (r)
 		return r;
-
+	drm_err(rdev->ddev, " scratch ok");
+	msleep(100);
 	rv770_mc_program(rdev);
-
+	drm_err(rdev->ddev, " mc ok");
+	msleep(100);
 	if (rdev->flags & RADEON_IS_AGP) {
 		rv770_agp_enable(rdev);
 	} else {
 		r = rv770_pcie_gart_enable(rdev);
+		drm_err(rdev->ddev, " gart ok");
+		msleep(100);
 		if (r)
 			return r;
 	}
 
 	rv770_gpu_init(rdev);
-
+drm_err(rdev->ddev, " gpu ok");
+msleep(100);
 	/* allocate wb buffer */
 	r = radeon_wb_init(rdev);
+	drm_err(rdev->ddev, " wb ok");
+	msleep(100);
 	if (r)
 		return r;
 
 	r = radeon_fence_driver_start_ring(rdev, RADEON_RING_TYPE_GFX_INDEX);
+	drm_err(rdev->ddev, " gfx ring start ok");
+	msleep(100);
 	if (r) {
 		dev_err(rdev->dev, "failed initializing CP fences (%d).\n", r);
 		return r;
 	}
 
 	r = radeon_fence_driver_start_ring(rdev, R600_RING_TYPE_DMA_INDEX);
+	drm_err(rdev->ddev, " dma ring start ok");
+	msleep(100);
 	if (r) {
 		dev_err(rdev->dev, "failed initializing DMA fences (%d).\n", r);
 		return r;
 	}
 
 	rv770_uvd_start(rdev);
+	drm_err(rdev->ddev, " uvd ok");
+	msleep(100);
 
 	/* Enable IRQ */
 	if (!rdev->irq.installed) {
 		r = radeon_irq_kms_init(rdev);
+		drm_err(rdev->ddev, " irq ok");
+		msleep(100);
 		if (r)
 			return r;
 	}
 
 	r = r600_irq_init(rdev);
+	drm_err(rdev->ddev, " irq init ok");
+	msleep(100);
 	if (r) {
 		DRM_ERROR("radeon: IH init failed (%d).\n", r);
 		radeon_irq_kms_fini(rdev);
 		return r;
 	}
 	r600_irq_set(rdev);
+	drm_err(rdev->ddev, " irq set ok");
+	msleep(100);
 
 	ring = &rdev->ring[RADEON_RING_TYPE_GFX_INDEX];
 	r = radeon_ring_init(rdev, ring, ring->ring_size, RADEON_WB_CP_RPTR_OFFSET,
 			     RADEON_CP_PACKET2);
+	drm_err(rdev->ddev, " ring wb cb ok");
+	msleep(100);
 	if (r)
 		return r;
 
 	ring = &rdev->ring[R600_RING_TYPE_DMA_INDEX];
 	r = radeon_ring_init(rdev, ring, ring->ring_size, R600_WB_DMA_RPTR_OFFSET,
 			     DMA_PACKET(DMA_PACKET_NOP, 0, 0, 0));
+	drm_err(rdev->ddev, " ring wb cb ok");
+	msleep(100);
 	if (r)
 		return r;
 
 	r = rv770_cp_load_microcode(rdev);
+	drm_err(rdev->ddev, " cp ucode ok");
+	msleep(100);
 	if (r)
 		return r;
 	r = r600_cp_resume(rdev);
+	drm_err(rdev->ddev, " cp start ok");
+	msleep(100);
 	if (r)
 		return r;
 
 	r = r600_dma_resume(rdev);
+	drm_err(rdev->ddev, " dma ok");
+	msleep(100);
 	if (r)
 		return r;
 
 	rv770_uvd_resume(rdev);
+	drm_err(rdev->ddev, " uvd ok");
+	msleep(100);
 
 	r = radeon_ib_pool_init(rdev);
+	drm_err(rdev->ddev, " ib pool ok");
+	msleep(100);
 	if (r) {
 		dev_err(rdev->dev, "IB initialization failed (%d).\n", r);
 		return r;
 	}
 
 	r = radeon_audio_init(rdev);
+	drm_err(rdev->ddev, " audio ok");
+	msleep(100);
 	if (r) {
 		DRM_ERROR("radeon: audio init failed\n");
 		return r;
 	}
+
+	drm_err(rdev->ddev, "bye from %s", __func__);
+	msleep(100);
 
 	return 0;
 }
@@ -1910,12 +1972,14 @@ int rv770_suspend(struct radeon_device *rdev)
 int rv770_init(struct radeon_device *rdev)
 {
 	int r;
+	drm_err(rdev->ddev, "hello from %s", __func__);
 
 	/* Read BIOS */
 	if (!radeon_get_bios(rdev)) {
 		if (ASIC_IS_AVIVO(rdev))
 			return -EINVAL;
 	}
+	drm_err(rdev->ddev, " bios ok");
 	/* Must be an ATOMBIOS */
 	if (!rdev->is_atom_bios) {
 		dev_err(rdev->dev, "Expecting atombios for R600 GPU\n");
@@ -1924,6 +1988,7 @@ int rv770_init(struct radeon_device *rdev)
 	r = radeon_atombios_init(rdev);
 	if (r)
 		return r;
+	drm_err(rdev->ddev, " atombios init ok");
 	/* Post card if necessary */
 	if (!radeon_card_posted(rdev)) {
 		if (!rdev->bios) {
@@ -1933,29 +1998,38 @@ int rv770_init(struct radeon_device *rdev)
 		DRM_INFO("GPU not posted. posting now...\n");
 		atom_asic_init(rdev->mode_info.atom_context);
 	}
+	drm_err(rdev->ddev, " post ok");
 	/* init golden registers */
 	rv770_init_golden_registers(rdev);
+	drm_err(rdev->ddev, " golden ok");
 	/* Initialize scratch registers */
 	r600_scratch_init(rdev);
+	drm_err(rdev->ddev, " scratch ok");
 	/* Initialize surface registers */
 	radeon_surface_init(rdev);
+	drm_err(rdev->ddev, " surface ok");
 	/* Initialize clocks */
 	radeon_get_clock_info(rdev_to_drm(rdev));
+	drm_err(rdev->ddev, " clocks ok");
 	/* Fence driver */
 	radeon_fence_driver_init(rdev);
+	drm_err(rdev->ddev, " fence ok");
 	/* initialize AGP */
 	if (rdev->flags & RADEON_IS_AGP) {
 		r = radeon_agp_init(rdev);
 		if (r)
 			radeon_agp_disable(rdev);
 	}
+	drm_err(rdev->ddev, " agp ok");
 	r = rv770_mc_init(rdev);
 	if (r)
 		return r;
+	drm_err(rdev->ddev, " mc ok");
 	/* Memory manager */
 	r = radeon_bo_init(rdev);
 	if (r)
 		return r;
+	drm_err(rdev->ddev, " bo ok");
 
 	if (!rdev->me_fw || !rdev->pfp_fw || !rdev->rlc_fw) {
 		r = r600_init_microcode(rdev);
@@ -1964,27 +2038,31 @@ int rv770_init(struct radeon_device *rdev)
 			return r;
 		}
 	}
+	drm_err(rdev->ddev, " ucode ok");
 
 	/* Initialize power management */
 	radeon_pm_init(rdev);
+	drm_err(rdev->ddev, " pm ok");
 
 	rdev->ring[RADEON_RING_TYPE_GFX_INDEX].ring_obj = NULL;
 	r600_ring_init(rdev, &rdev->ring[RADEON_RING_TYPE_GFX_INDEX], 1024 * 1024);
-
+	drm_err(rdev->ddev, " gfx ring ok");
 	rdev->ring[R600_RING_TYPE_DMA_INDEX].ring_obj = NULL;
 	r600_ring_init(rdev, &rdev->ring[R600_RING_TYPE_DMA_INDEX], 64 * 1024);
-
+	drm_err(rdev->ddev, " dma ring ok");
 	rv770_uvd_init(rdev);
-
+	drm_err(rdev->ddev, " uvd ok");
 	rdev->ih.ring_obj = NULL;
 	r600_ih_ring_init(rdev, 64 * 1024);
-
+	drm_err(rdev->ddev, " ih ring ok");
 	r = r600_pcie_gart_init(rdev);
 	if (r)
 		return r;
-
+	drm_err(rdev->ddev, " gart ok");
+	msleep(500);
 	rdev->accel_working = true;
 	r = rv770_startup(rdev);
+	drm_err(rdev->ddev, " startup ok");
 	if (r) {
 		dev_err(rdev->dev, "disabling GPU acceleration\n");
 		r700_cp_fini(rdev);
@@ -1996,7 +2074,7 @@ int rv770_init(struct radeon_device *rdev)
 		rv770_pcie_gart_fini(rdev);
 		rdev->accel_working = false;
 	}
-
+	drm_err(rdev->ddev, "%s all ok!", __func__);
 	return 0;
 }
 
