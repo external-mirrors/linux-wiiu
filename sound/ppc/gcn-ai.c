@@ -19,6 +19,7 @@
 #include <linux/init.h>
 #include <linux/of_platform.h>
 #include <linux/of_address.h>
+#include <linux/of_reserved_mem.h>
 #include <linux/of_irq.h>
 #include <linux/interrupt.h>
 #include <linux/dma-mapping.h>
@@ -51,6 +52,9 @@ static char ai_driver_version[] = "1.0i";
 /*
  * DSP registers.
  */
+#define AI_DSP_MBOX_H		0x00
+#define AI_DSP_MBOX_L		0x02
+
 #define AI_DSP_CSR		0x0a	/* 16 bits */
 #define  AI_CSR_RES		(1<<0)
 #define  AI_CSR_PIINT		(1<<1)
@@ -111,12 +115,10 @@ struct snd_gcn {
  */
 
 static void ai_dsp_load_sample(void __iomem *dsp_base,
-			       void *addr, size_t size)
+			       dma_addr_t dma, size_t size)
 {
-	u32 daddr = (unsigned long)addr;
-
-	out_be16(dsp_base + AI_DSP_DMA_ADDRH, daddr >> 16);
-	out_be16(dsp_base + AI_DSP_DMA_ADDRL, daddr & 0xffff);
+	out_be16(dsp_base + AI_DSP_DMA_ADDRH, dma >> 16);
+	out_be16(dsp_base + AI_DSP_DMA_ADDRL, dma & 0xffff);
 	out_be16(dsp_base + AI_DSP_DMA_CTLLEN,
 		 (in_be16(dsp_base + AI_DSP_DMA_CTLLEN) & AI_CTLLEN_PLAY) |
 		 size >> 5);
@@ -269,11 +271,13 @@ static int snd_gcn_trigger(struct snd_pcm_substream *substream, int cmd)
 			chip->stop_play = 0;
 			chip->start_play = 1;
 
-			chip->dma_addr = dma_map_single(chip->dev,
-							runtime->dma_area,
-							chip->period_size,
-							DMA_TO_DEVICE);
-			ai_dsp_load_sample(chip->dsp_base, runtime->dma_area,
+			chip->dma_addr = runtime->dma_addr;
+			dma_sync_single_for_device(chip->dev,
+				chip->dma_addr,
+				chip->period_size,
+				DMA_TO_DEVICE);
+
+			ai_dsp_load_sample(chip->dsp_base, chip->dma_addr,
 					   chip->period_size);
 			ai_dsp_start_sample(chip->dsp_base);
 		}
@@ -303,7 +307,6 @@ static snd_pcm_uframes_t snd_gcn_pointer(struct snd_pcm_substream *substream)
 static irqreturn_t snd_gcn_interrupt(int irq, void *dev)
 {
 	struct snd_gcn *chip = dev;
-	void *addr;
 	unsigned long flags;
 	u16 csr;
 
@@ -319,8 +322,6 @@ static irqreturn_t snd_gcn_interrupt(int irq, void *dev)
 	} else {
 		/* stop current sample */
 		ai_dsp_stop_sample(chip->dsp_base);
-		dma_unmap_single(chip->dev, chip->dma_addr, chip->period_size,
-				 DMA_TO_DEVICE);
 
 		/* load next sample if we are not stopping */
 		if (!chip->stop_play) {
@@ -329,13 +330,15 @@ static irqreturn_t snd_gcn_interrupt(int irq, void *dev)
 			else
 				chip->cur_period = 0;
 
-			addr = chip->playback_substream->runtime->dma_area
+			chip->dma_addr = chip->playback_substream->runtime->dma_addr
 				   + (chip->cur_period * chip->period_size);
-			chip->dma_addr = dma_map_single(chip->dev,
-							addr,
-							chip->period_size,
-							DMA_TO_DEVICE);
-			ai_dsp_load_sample(chip->dsp_base, addr,
+
+		 	dma_sync_single_for_device(chip->dev,
+			   	chip->dma_addr,
+			   	chip->period_size,
+			   	DMA_TO_DEVICE);
+
+			ai_dsp_load_sample(chip->dsp_base, chip->dma_addr,
 					   chip->period_size);
 			ai_dsp_start_sample(chip->dsp_base);
 
@@ -380,9 +383,8 @@ static int snd_gcn_new_pcm(struct snd_gcn *chip)
 			&snd_gcn_playback_ops);
 
 	/* preallocate 64k buffer */
-	snd_pcm_lib_preallocate_pages_for_all(pcm, SNDRV_DMA_TYPE_CONTINUOUS,
-					      snd_dma_continuous_data
-					      (GFP_KERNEL), 64 * 1024,
+	snd_pcm_lib_preallocate_pages_for_all(pcm, SNDRV_DMA_TYPE_NONCOHERENT, chip->dev,
+					      64 * 1024,
 					      64 * 1024);
 
 	pcm->info_flags = 0;
@@ -410,6 +412,10 @@ static int ai_init(struct snd_gcn *chip,
 	chip->dsp_base = ioremap(dsp->start, dsp->end - dsp->start + 1);
 	chip->ai_base = ioremap(ai->start, ai->end - ai->start + 1);
 	chip->irq = irq;
+
+	// HACK: stop transition audio on latte
+	out_be16(chip->dsp_base + AI_DSP_MBOX_H, 0x8800);
+	out_be16(chip->dsp_base + AI_DSP_MBOX_L, 0x0000);
 
 	chip->stop_play = 1;
 	card = chip->card;
@@ -553,6 +559,8 @@ static int ai_of_probe(struct platform_device *odev)
 
 	of_node_put(dsp_np);
 
+	of_reserved_mem_device_init(&odev->dev);
+
 	return ai_do_probe(&odev->dev,
 			   &dsp, &ai, irq_of_parse_and_map(odev->dev.of_node, 0));
 }
@@ -571,6 +579,7 @@ static void ai_of_shutdown(struct platform_device *odev)
 static struct of_device_id ai_of_match[] = {
 	{ .compatible = "nintendo,flipper-ai" },
 	{ .compatible = "nintendo,hollywood-ai" },
+	{ .compatible = "nintendo,latte-ai" },
 	{ },
 };
 

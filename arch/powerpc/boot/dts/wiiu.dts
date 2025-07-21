@@ -47,6 +47,13 @@
 		bootloader: framebuffer@14000000 {
 			reg = <0x17500000 0x580000>;
 		};
+
+		snd_dma: buffer@10400000 {
+			compatible = "shared-dma-pool";
+			no-map;
+
+			reg = <0x10400000 0x00020000>;
+		};
 	};
 
 
@@ -109,18 +116,20 @@
 			compatible = "nintendo,latte-dsp",
 					"nintendo,hollywood-dsp",
 					"nintendo,flipper-dsp";
-			reg = <0x0c005000 0x200>;
+			reg = <0x0c280000 0x200>;
 			interrupts = <6>;
 			interrupt-parent = <&espresso_pic>;
+			memory-region = <&snd_dma>;
 		};
 
 		latte_audio@c006c00 {
-			compatible = "nintendo,latte-dsp",
+			compatible = "nintendo,latte-ai",
 					"nintendo,hollywood-ai",
 					"nintendo,flipper-ai";
 			reg = <0x0d006c00 0x20>;
 			interrupts = <6>;
 			interrupt-parent = <&espresso_pic>;
+			memory-region = <&snd_dma>;
 		};
 
 		ehci_0: usb@d040000 {
